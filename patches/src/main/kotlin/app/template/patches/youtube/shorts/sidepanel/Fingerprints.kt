@@ -57,3 +57,21 @@ internal object EngagementPanelOrientationFingerprint : Fingerprint(
         literal(5L)
     )
 )
+
+/**
+ * Shorts "is landscape" check used by the Shorts watch fragment layout.
+ *
+ * 21.30.216: Lasim;->bZ(Landroid/content/res/Configuration;)Z
+ *
+ *   return configuration.orientation == 2;
+ */
+internal object ShortsIsLandscapeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "Z",
+    parameters = listOf("Landroid/content/res/Configuration;"),
+    filters = listOf(
+        opcode(Opcode.IGET),
+        literal(2L),
+        opcode(Opcode.IF_NE)
+    )
+)
