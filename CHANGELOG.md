@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.2.0...v1.3.0) (2026-12-02)
+
+### ✨ New Features
+
+* screenshot buttons and ManhatanPatch settings ([4fc60a0](https://github.com/IHAIVAL/Shortsrep/commit/4fc60a00729b495efd30d410483f41bd13c57304))
+
 ## [1.2.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.1.0...v1.2.0) (2026-12-02)
 
 ### ✨ New Features
