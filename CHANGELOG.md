@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.1.0...v1.2.0) (2026-12-02)
+
+### ✨ New Features
+
+* also bypass engagement panel orientation check ([9cfc52e](https://github.com/IHAIVAL/Shortsrep/commit/9cfc52e0aaed6964a32ce85d8aa111d067142125))
+
 ## [1.1.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.0.0...v1.1.0) (2026-12-02)
 
 ### ✨ New Features
