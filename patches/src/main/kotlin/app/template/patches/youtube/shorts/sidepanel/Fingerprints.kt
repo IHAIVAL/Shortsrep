@@ -1,0 +1,38 @@
+package app.template.patches.youtube.shorts.sidepanel
+
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.literal
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+
+/**
+ * Decides if a Shorts engagement panel (comments, comment replies) opens as a side panel.
+ *
+ * 21.30.216: Lanav;->Z(Landroid/content/Context;Ljava/lang/String;)Z
+ *
+ * Pseudo code of the original method:
+ *
+ *   if (!(featureFlag(45794852) && smallestScreenWidthDp >= 600)) return false;
+ *   List<String> panelIds = featureFlag(45799409); // "shorts-comments-panel", ...
+ *   return isLandscape(context) && panelIds.contains(panelId);
+ */
+internal object ShortsSidePanelEligibilityFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"),
+    filters = listOf(
+        // Feature flag holding the list of panel ids that may open as a side panel.
+        literal(45799409L),
+
+        // isLandscape(context)
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Landroid/content/Context;"),
+            returnType = "Z"
+        ),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
+    )
+)
