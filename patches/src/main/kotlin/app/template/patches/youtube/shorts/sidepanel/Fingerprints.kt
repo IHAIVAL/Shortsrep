@@ -36,3 +36,24 @@ internal object ShortsSidePanelEligibilityFingerprint : Fingerprint(
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
     )
 )
+
+/**
+ * Engagement panel check that depends on the screen orientation.
+ * One panel style (5) is only allowed as a side panel when orientation == landscape (2).
+ *
+ * 21.30.216: Lajsy;->U(I)Z   (parameter = Configuration.orientation)
+ */
+internal object EngagementPanelOrientationFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Z",
+    parameters = listOf("I"),
+    filters = listOf(
+        opcode(Opcode.AND_INT_LIT8),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("I"),
+            returnType = "I"
+        ),
+        literal(5L)
+    )
+)

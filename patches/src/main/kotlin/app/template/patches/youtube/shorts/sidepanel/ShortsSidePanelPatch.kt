@@ -30,5 +30,12 @@ val shortsSidePanelPatch = patch(
                 )
             }
         }
+
+        // Treat the orientation as landscape (2) for the engagement panel style check,
+        // so panels that open on the side in landscape also do so in portrait.
+        EngagementPanelOrientationFingerprint.method.addInstruction(
+            0,
+            "const/4 p1, 0x2"
+        )
     }
 }
