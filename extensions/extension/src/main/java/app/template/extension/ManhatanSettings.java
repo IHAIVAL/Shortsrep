@@ -20,6 +20,15 @@ public final class ManhatanSettings {
     public static final String SCREENSHOT_SHORTS = "manhatan_screenshot_shorts";
     public static final String SCREENSHOT_JPEG = "manhatan_screenshot_jpeg";
     public static final String SCREENSHOT_FOLDER = "manhatan_screenshot_folder";
+    public static final String DEBUG_DUMP = "manhatan_debug_dump";
+
+    // Call counters of the injection points, for the debug dump.
+    static final java.util.concurrent.atomic.AtomicInteger sidePanelLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicInteger panelOrientationCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicInteger shortsLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastSidePanelLandscape = "-";
+    static volatile String lastPanelOrientation = "-";
+    static volatile String lastShortsLandscape = "-";
 
     private static final int LARGE_SCREEN_DP = 600;
 
@@ -64,14 +73,20 @@ public final class ManhatanSettings {
      * Injection point. Result of the landscape check of the Shorts side panel eligibility.
      */
     public static boolean overrideSidePanelLandscape(boolean isLandscape) {
-        return isLandscape || sidePanelEnabled();
+        boolean result = isLandscape || sidePanelEnabled();
+        sidePanelLandscapeCalls.incrementAndGet();
+        lastSidePanelLandscape = isLandscape + " -> " + result;
+        return result;
     }
 
     /**
      * Injection point. Orientation passed to the engagement panel style check.
      */
     public static int overridePanelOrientation(int orientation) {
-        return sidePanelEnabled() ? Configuration.ORIENTATION_LANDSCAPE : orientation;
+        int result = sidePanelEnabled() ? Configuration.ORIENTATION_LANDSCAPE : orientation;
+        panelOrientationCalls.incrementAndGet();
+        lastPanelOrientation = orientation + " -> " + result;
+        return result;
     }
 
     /**
@@ -79,7 +94,18 @@ public final class ManhatanSettings {
      * Large screens (unfolded foldables, tablets) use the landscape layout in portrait too.
      */
     public static boolean shortsIsLandscape(Configuration configuration) {
-        if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) return true;
-        return sidePanelEnabled() && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+        boolean result = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                || (sidePanelEnabled() && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP);
+        shortsLandscapeCalls.incrementAndGet();
+        lastShortsLandscape = "orientation=" + configuration.orientation
+                + " sw=" + configuration.smallestScreenWidthDp + " -> " + result;
+        return result;
+    }
+
+    static String hookReport() {
+        return "side panel enabled setting: " + sidePanelEnabled() + "\n"
+                + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
+                + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
+                + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n";
     }
 }

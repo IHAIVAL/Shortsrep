@@ -51,6 +51,12 @@ private val SCREEN = """
                 android:title="저장 폴더"
                 android:summary="Pictures 아래 폴더 이름 (기본: YouTube)"
                 android:defaultValue="YouTube" />
+            <SwitchPreference
+                android:key="manhatan_debug_dump"
+                android:title="디버그: 화면 구조 덤프 버튼"
+                android:summaryOn="화면 위쪽 DUMP 버튼을 누르면 Download 폴더에 저장 (앱 재시작 필요)"
+                android:summaryOff="꺼짐"
+                android:defaultValue="false" />
         </PreferenceScreen>
     </screen>
 """.trimIndent()

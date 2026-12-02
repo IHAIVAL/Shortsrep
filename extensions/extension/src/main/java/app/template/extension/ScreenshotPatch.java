@@ -28,6 +28,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.OutputStream;
@@ -199,6 +200,21 @@ public final class ScreenshotPatch {
             });
             int size = dp(decor, BUTTON_SIZE_DP);
             decor.addView(button, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
+
+            if (ManhatanSettings.getBoolean(ManhatanSettings.DEBUG_DUMP, false)) {
+                TextView dump = new TextView(activity);
+                dump.setText("DUMP");
+                dump.setTextColor(Color.WHITE);
+                dump.setBackgroundColor(0xCCD32F2F);
+                int pad = dp(decor, 8);
+                dump.setPadding(pad, pad / 2, pad, pad / 2);
+                dump.setOnClickListener(v -> DebugDump.dump(activity, decor, actionColumnId));
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                params.topMargin = dp(decor, 40);
+                decor.addView(dump, params);
+            }
 
             ViewTreeObserver observer = decor.getViewTreeObserver();
             observer.addOnGlobalLayoutListener(this::scheduleScan);
