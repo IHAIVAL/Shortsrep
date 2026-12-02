@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-02T18:25:56",
-  "description": "## [1.5.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.4.0...v1.5.0) (2026-12-02)\n\n### ✨ New Features\n\n* debug dump ([d9e5ff8](https://github.com/IHAIVAL/Shortsrep/commit/d9e5ff84c2bdd74c0c26cca83527c7fa019b2dc4))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.5.0/patches-1.5.0.mpp",
+  "created_at": "2026-12-02T18:38:50",
+  "description": "## [1.6.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.5.0...v1.6.0) (2026-12-02)\n\n### ✨ New Features\n\n* debug dump ([c65d134](https://github.com/IHAIVAL/Shortsrep/commit/c65d134830a3866c38383343ea6b2a133d3deef1))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.6.0/patches-1.6.0.mpp",
   "signature_download_url": "",
-  "version": "1.5.0"
+  "version": "1.6.0"
 }
