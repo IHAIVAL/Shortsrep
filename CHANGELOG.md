@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.4.0...v1.5.0) (2026-12-02)
+
+### ✨ New Features
+
+* debug dump ([d9e5ff8](https://github.com/IHAIVAL/Shortsrep/commit/d9e5ff84c2bdd74c0c26cca83527c7fa019b2dc4))
+
 ## [1.4.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.3.1...v1.4.0) (2026-12-02)
 
 ### ✨ New Features
