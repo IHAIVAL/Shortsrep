@@ -1,3 +1,13 @@
+## [1.7.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.6.0...v1.7.0) (2026-12-02)
+
+### ✨ New Features
+
+* hook the shape-based landscape check of the engagement panel ([f25da72](https://github.com/IHAIVAL/Shortsrep/commit/f25da72320ae9e478074204a5731f31d762c3908))
+
+### 🐛 Bug Fixes
+
+* find the Shorts action column by its shape ([838bed9](https://github.com/IHAIVAL/Shortsrep/commit/838bed90d81f4eacafc64bd8fdb2ea4d2687d945))
+
 ## [1.6.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.5.0...v1.6.0) (2026-12-02)
 
 ### ✨ New Features
