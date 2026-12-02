@@ -1,3 +1,9 @@
+## [1.3.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.3.0...v1.3.1) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* use invoke-static/range for MainActivity hook ([c2c7308](https://github.com/IHAIVAL/Shortsrep/commit/c2c7308c087dd84a9106a843f0d681d53ea7d571))
+
 ## [1.3.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.2.0...v1.3.0) (2026-12-02)
 
 ### ✨ New Features
