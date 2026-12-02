@@ -61,7 +61,11 @@ public final class ScreenshotPatch {
     /** Icon of the app, tinted white for the overlay button row. */
     private static final String OVERLAY_ICON = "yt_outline_camera_black_24";
 
-    private static final String SHORTS_ACTION_COLUMN_ID = "reel_right_dyn_bar";
+    /**
+     * Container of the Shorts footer: title, channel and the right action column.
+     * The action column itself is a Litho view without an id, so it is found by its shape.
+     */
+    private static final String SHORTS_FOOTER_ID = "reel_player_footer_container";
     private static final String YOUTUBE_PACKAGE = "com.google.android.youtube";
 
     private static final int BUTTON_SIZE_DP = 48;
@@ -184,7 +188,7 @@ public final class ScreenshotPatch {
             Activity activity = activityRef.get();
             if (activity == null) return;
             decor = (ViewGroup) activity.getWindow().getDecorView();
-            actionColumnId = resolveId(decor, SHORTS_ACTION_COLUMN_ID);
+            actionColumnId = resolveId(decor, SHORTS_FOOTER_ID);
 
             button = new ImageView(activity);
             button.setImageDrawable(new CameraIcon());
@@ -254,6 +258,34 @@ public final class ScreenshotPatch {
             }
         }
 
+        /**
+         * The right action column of the Shorts footer: a shown view group at the right edge of
+         * the footer, narrow and about as tall as the footer, with several buttons.
+         */
+        private boolean findActionColumn(View footer, Rect outRect) {
+            Rect footerRect = new Rect();
+            if (!footer.getGlobalVisibleRect(footerRect)) return false;
+            return findActionColumn(footer, footerRect, outRect);
+        }
+
+        private boolean findActionColumn(View view, Rect footerRect, Rect outRect) {
+            if (!(view instanceof ViewGroup) || !view.isShown()) return false;
+            ViewGroup group = (ViewGroup) view;
+            Rect rect = new Rect();
+            if (view.getGlobalVisibleRect(rect)
+                    && Math.abs(rect.right - footerRect.right) <= 2
+                    && rect.width() <= footerRect.width() / 5
+                    && rect.height() >= footerRect.height() * 6 / 10
+                    && group.getChildCount() >= 3) {
+                outRect.set(rect);
+                return true;
+            }
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                if (findActionColumn(group.getChildAt(i), footerRect, outRect)) return true;
+            }
+            return false;
+        }
+
         /** The shown view with the largest on-screen area, or null. */
         private View largestShown(List<WeakReference<View>> views, int minWidth, Rect outRect) {
             View best = null;
@@ -299,7 +331,8 @@ public final class ScreenshotPatch {
             float x;
             float y;
             Rect columnRect = new Rect();
-            if (isShorts && largestShown(actionColumns, 1, columnRect) != null) {
+            View footer = isShorts ? largestShown(actionColumns, 1, new Rect()) : null;
+            if (footer != null && findActionColumn(footer, columnRect)) {
                 // Top of the right action column, horizontally centered on it.
                 x = columnRect.centerX() - size / 2f;
                 y = columnRect.top - size - margin / 2f;

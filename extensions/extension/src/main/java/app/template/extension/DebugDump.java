@@ -39,7 +39,7 @@ final class DebugDump {
                     .append(" screenWidthDp: ").append(config.screenWidthDp)
                     .append(" screenHeightDp: ").append(config.screenHeightDp)
                     .append(" smallestScreenWidthDp: ").append(config.smallestScreenWidthDp).append('\n');
-            out.append("reel_right_dyn_bar id: 0x").append(Integer.toHexString(actionColumnId)).append('\n');
+            out.append("reel_player_footer_container id: 0x").append(Integer.toHexString(actionColumnId)).append('\n');
             out.append(ManhatanSettings.hookReport()).append('\n');
             appendView(out, decor, 0);
 
