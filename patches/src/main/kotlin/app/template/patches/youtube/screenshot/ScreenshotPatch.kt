@@ -32,7 +32,8 @@ val screenshotPatch = patch(
     execute {
         MainActivityOnCreateFingerprint.method.addInstruction(
             0,
-            "invoke-static { p0 }, $EXTENSION_CLASS->onActivityCreated(Landroid/app/Activity;)V"
+            // /range: p0 is a high register (v25) in this method, which plain invoke-static cannot address.
+            "invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->onActivityCreated(Landroid/app/Activity;)V"
         )
     }
 }
