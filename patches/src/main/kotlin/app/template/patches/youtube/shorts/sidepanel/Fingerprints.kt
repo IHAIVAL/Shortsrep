@@ -75,3 +75,21 @@ internal object ShortsIsLandscapeFingerprint : Fingerprint(
         opcode(Opcode.IF_NE)
     )
 )
+
+/**
+ * Engagement panel layout state. Decides "landscape" with the shape of the layout rect
+ * (width >= height), and the panel controller uses it to choose between the portrait watch
+ * panel (bottom sheet) and the panel beside the player.
+ *
+ * 21.30.216: Lrfz;->ku(Lrkp;)V
+ */
+internal object EngagementPanelLayoutShapeFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/Rect;", name = "width"),
+        methodCall(definingClass = "Landroid/graphics/Rect;", name = "height"),
+        // minimum_player_width_for_landscape_engagement_panel
+        literal(2131168917L)
+    )
+)

@@ -25,7 +25,7 @@ private val SCREEN = """
             <SwitchPreference
                 android:key="manhatan_shorts_side_panel"
                 android:title="세로 화면 Shorts 사이드 패널"
-                android:summaryOn="펼친 화면에서는 세로여도 댓글이 옆 패널로 열립니다 (앱 재시작 필요)"
+                android:summaryOn="펼친 화면에서는 세로여도 댓글 등 패널이 옆으로 열립니다. 일반 영상 패널에도 적용될 수 있음 (앱 재시작 필요)"
                 android:summaryOff="원래 동작 (세로에서는 아래에서 열림)"
                 android:defaultValue="true" />
             <SwitchPreference

@@ -29,6 +29,8 @@ public final class ManhatanSettings {
     static volatile String lastSidePanelLandscape = "-";
     static volatile String lastPanelOrientation = "-";
     static volatile String lastShortsLandscape = "-";
+    static final java.util.concurrent.atomic.AtomicInteger rectLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastRectLandscape = "-";
 
     private static final int LARGE_SCREEN_DP = 600;
 
@@ -102,10 +104,39 @@ public final class ManhatanSettings {
         return result;
     }
 
+    /**
+     * Injection point. The engagement panel layout decides between the portrait watch panel and
+     * the side panel over the player with the shape of the layout (width >= height), not with
+     * the orientation. Large screens report landscape, so the side panel is used in portrait too.
+     */
+    public static boolean overrideRectLandscape(boolean isLandscape) {
+        boolean result = isLandscape || (sidePanelEnabled() && isLargeScreen());
+        rectLandscapeCalls.incrementAndGet();
+        lastRectLandscape = isLandscape + " -> " + result;
+        return result;
+    }
+
+    private static boolean isLargeScreen() {
+        Configuration configuration = null;
+        try {
+            Object context = Class.forName("app.morphe.extension.shared.Utils")
+                    .getMethod("getContext").invoke(null);
+            if (context instanceof android.content.Context) {
+                configuration = ((android.content.Context) context).getResources().getConfiguration();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (configuration == null) {
+            configuration = android.content.res.Resources.getSystem().getConfiguration();
+        }
+        return configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+    }
+
     static String hookReport() {
         return "side panel enabled setting: " + sidePanelEnabled() + "\n"
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
-                + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n";
+                + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
+                + "overrideRectLandscape: calls=" + rectLandscapeCalls.get() + " last=" + lastRectLandscape + "\n";
     }
 }

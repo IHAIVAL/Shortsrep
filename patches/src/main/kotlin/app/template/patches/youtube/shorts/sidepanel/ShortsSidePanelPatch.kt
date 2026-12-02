@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.patch
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 @Suppress("unused")
@@ -48,7 +49,20 @@ val shortsSidePanelPatch = patch(
             """
         )
 
-        // 3. Shorts layout landscape check. Replaced by the extension.
+        // 3. Engagement panel layout shape: width >= height counts as landscape.
+        //    The result is in v0 when the first iget-object reads the field it is stored in.
+        EngagementPanelLayoutShapeFingerprint.method.apply {
+            val storeIndex = implementation!!.instructions.indexOfFirst { it.opcode == Opcode.IGET_OBJECT }
+            addInstructions(
+                storeIndex,
+                """
+                    invoke-static { v0 }, $EXTENSION_SETTINGS_CLASS->overrideRectLandscape(Z)Z
+                    move-result v0
+                """
+            )
+        }
+
+        // 4. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """
