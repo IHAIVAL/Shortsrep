@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-02T18:38:50",
-  "description": "## [1.6.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.5.0...v1.6.0) (2026-12-02)\n\n### ✨ New Features\n\n* debug dump ([c65d134](https://github.com/IHAIVAL/Shortsrep/commit/c65d134830a3866c38383343ea6b2a133d3deef1))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.6.0/patches-1.6.0.mpp",
+  "created_at": "2026-12-02T18:55:20",
+  "description": "## [1.7.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.6.0...v1.7.0) (2026-12-02)\n\n### ✨ New Features\n\n* hook the shape-based landscape check of the engagement panel ([f25da72](https://github.com/IHAIVAL/Shortsrep/commit/f25da72320ae9e478074204a5731f31d762c3908))\n\n### 🐛 Bug Fixes\n\n* find the Shorts action column by its shape ([838bed9](https://github.com/IHAIVAL/Shortsrep/commit/838bed90d81f4eacafc64bd8fdb2ea4d2687d945))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.7.0/patches-1.7.0.mpp",
   "signature_download_url": "",
-  "version": "1.6.0"
+  "version": "1.7.0"
 }
