@@ -175,7 +175,8 @@ public final class ScreenshotPatch {
         private final List<WeakReference<View>> players = new ArrayList<>();
         private final List<WeakReference<View>> actionColumns = new ArrayList<>();
         private ViewGroup decor;
-        private ImageView button;
+        private android.widget.LinearLayout button;
+        private int buttonWidth;
         private View currentPlayer;
         private int actionColumnId;
         private boolean scanScheduled;
@@ -190,8 +191,7 @@ public final class ScreenshotPatch {
             decor = (ViewGroup) activity.getWindow().getDecorView();
             actionColumnId = resolveId(decor, SHORTS_FOOTER_ID);
 
-            button = new ImageView(activity);
-            button.setImageDrawable(new CameraIcon());
+            button = createShortsStyleButton(activity);
             button.setVisibility(View.GONE);
             button.setContentDescription("Save video frame");
             button.setOnClickListener(v -> {
@@ -203,7 +203,8 @@ public final class ScreenshotPatch {
                 capture(a, decor, rect);
             });
             int size = dp(decor, BUTTON_SIZE_DP);
-            decor.addView(button, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
+            decor.addView(button, new FrameLayout.LayoutParams(
+                    size, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
 
             if (ManhatanSettings.getBoolean(ManhatanSettings.DEBUG_DUMP, false)) {
                 TextView dump = new TextView(activity);
@@ -333,9 +334,17 @@ public final class ScreenshotPatch {
             Rect columnRect = new Rect();
             View footer = isShorts ? largestShown(actionColumns, 1, new Rect()) : null;
             if (footer != null && findActionColumn(footer, columnRect)) {
-                // Top of the right action column, horizontally centered on it.
-                x = columnRect.centerX() - size / 2f;
-                y = columnRect.top - size - margin / 2f;
+                // One more cell on top of the right action column, as wide as the column, so the
+                // button lines up with the like, comment and share buttons.
+                if (buttonWidth != columnRect.width()) {
+                    buttonWidth = columnRect.width();
+                    ViewGroup.LayoutParams params = button.getLayoutParams();
+                    params.width = buttonWidth;
+                    button.setLayoutParams(params);
+                }
+                int height = button.getHeight() > 0 ? button.getHeight() : size;
+                x = columnRect.left;
+                y = columnRect.top - height;
             } else if (isShorts) {
                 // Column not found or hidden, such as with the comments open.
                 hideButton();
@@ -468,13 +477,65 @@ public final class ScreenshotPatch {
         activity.runOnUiThread(() -> Toast.makeText(activity, text, Toast.LENGTH_SHORT).show());
     }
 
+    /**
+     * A button drawn like the Shorts action buttons: the app's outline camera icon in white over
+     * a short label, both with the same soft shadow, without a background.
+     */
+    private static android.widget.LinearLayout createShortsStyleButton(Activity activity) {
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(activity);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        View root = activity.getWindow().getDecorView();
+        int pad = dp(root, 8);
+        layout.setPadding(0, pad, 0, pad);
+
+        ImageView icon = new ImageView(activity);
+        int iconId = activity.getResources().getIdentifier(
+                OVERLAY_ICON, "drawable", activity.getPackageName());
+        Drawable drawable = null;
+        if (iconId != 0) {
+            try {
+                drawable = activity.getDrawable(iconId);
+            } catch (Exception ignored) {
+            }
+        }
+        if (drawable != null) {
+            icon.setImageDrawable(drawable.mutate());
+            icon.setColorFilter(Color.WHITE);
+        } else {
+            icon.setImageDrawable(new CameraIcon(false));
+        }
+        icon.setElevation(dp(root, 2));
+        int iconSize = dp(root, 24);
+        layout.addView(icon, new android.widget.LinearLayout.LayoutParams(iconSize, iconSize));
+
+        TextView label = new TextView(activity);
+        label.setText("캡처");
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setShadowLayer(dp(root, 2), 0, dp(root, 1) / 2f, 0x66000000);
+        label.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.widget.LinearLayout.LayoutParams labelParams = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.topMargin = dp(root, 4);
+        layout.addView(label, labelParams);
+        return layout;
+    }
+
     /** Small camera icon drawn in code, so the extension needs no resources. */
     private static final class CameraIcon extends Drawable {
         private final Paint background = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint lens = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        private final boolean withBackground;
+
         CameraIcon() {
+            this(true);
+        }
+
+        CameraIcon(boolean withBackground) {
+            this.withBackground = withBackground;
             background.setColor(0x80000000);
             fill.setColor(0xFFFFFFFF);
             lens.setColor(0xFF000000);
@@ -486,7 +547,8 @@ public final class ScreenshotPatch {
             float s = Math.min(b.width(), b.height());
             float cx = b.exactCenterX();
             float cy = b.exactCenterY();
-            canvas.drawCircle(cx, cy, s / 2f, background);
+            if (withBackground) canvas.drawCircle(cx, cy, s / 2f, background);
+            else lens.setColor(0x00000000);
 
             float w = s * 0.50f;
             float h = s * 0.36f;
