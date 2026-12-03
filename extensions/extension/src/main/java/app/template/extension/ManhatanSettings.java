@@ -270,6 +270,16 @@ public final class ManhatanSettings {
         return value instanceof Boolean || value == null ? Boolean.valueOf(result) : value;
     }
 
+    /**
+     * Resources of the Shorts player's window: their configuration follows the screen (unfolded
+     * or cover screen). The application resources can keep the previous screen's configuration.
+     */
+    private static android.content.res.Resources currentResources() {
+        android.view.View player = shortsPlayer.get();
+        if (player != null && player.isAttachedToWindow()) return player.getResources();
+        return appResources();
+    }
+
     private static android.content.res.Resources appResources() {
         try {
             Object context = Class.forName("app.morphe.extension.shared.Utils")
@@ -312,7 +322,7 @@ public final class ManhatanSettings {
                         Object value = args[0];
                         recordSideOffset(value);
                         if (value instanceof Integer && sidePanelEnabled() && isShortsActive()) {
-                            android.content.res.Resources resources = appResources();
+                            android.content.res.Resources resources = currentResources();
                             Configuration configuration = resources.getConfiguration();
                             if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                                     && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
@@ -363,7 +373,7 @@ public final class ManhatanSettings {
     public static boolean overrideFloatingPanel(boolean original, int panelStyle) {
         boolean result = original;
         if (!original && panelStyle == 3 && sidePanelEnabled() && isShortsActive()) {
-            Configuration configuration = appResources().getConfiguration();
+            Configuration configuration = currentResources().getConfiguration();
             if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                     && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
                 result = true;
@@ -471,7 +481,7 @@ public final class ManhatanSettings {
                 return insets.getSystemWindowInsetTop();
             }
         }
-        android.content.res.Resources resources = appResources();
+        android.content.res.Resources resources = currentResources();
         int id = resources.getIdentifier("status_bar_height", "dimen", "android");
         return id != 0 ? resources.getDimensionPixelSize(id) : 0;
     }
@@ -479,7 +489,7 @@ public final class ManhatanSettings {
     /** The Shorts video is kept below the status bar in large portrait, as when a panel is open. */
     static boolean keepShortsBelowStatusBar() {
         if (!sidePanelEnabled()) return false;
-        Configuration configuration = appResources().getConfiguration();
+        Configuration configuration = currentResources().getConfiguration();
         return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                 && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
     }
@@ -513,7 +523,7 @@ public final class ManhatanSettings {
     /** Whether the Shorts side panel applies now: enabled, Shorts on screen, large portrait. */
     private static boolean shortsSidePanelApplies() {
         if (!sidePanelEnabled() || !isShortsActive()) return false;
-        Configuration configuration = appResources().getConfiguration();
+        Configuration configuration = currentResources().getConfiguration();
         return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                 && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
     }
@@ -670,7 +680,7 @@ public final class ManhatanSettings {
      */
     public static boolean overridePanelCornerFlag(boolean original) {
         try {
-            if (!original && shortsSidePanelSideApplies(appResources())) {
+            if (!original && shortsSidePanelSideApplies(currentResources())) {
                 cornerCalls.incrementAndGet();
                 return true;
             }
@@ -703,6 +713,8 @@ public final class ManhatanSettings {
      * The app places it on the right; it is only changed back when it was moved to the left.
      */
     private static void applyPanelGravity(android.view.View panel, android.view.ViewGroup.LayoutParams params) {
+        // Other panels and the cover screen keep the gravity the app gives them.
+        if (!shortsSidePanelSideApplies(panel.getResources())) return;
         boolean left = portraitPanelOnLeft(panel.getResources());
         for (Class<?> type = params.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             try {
