@@ -1,3 +1,9 @@
+## [1.9.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.3...v1.9.4) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* narrow the Shorts comments side panel to the space beside the video in portrait ([c9914fa](https://github.com/IHAIVAL/Shortsrep/commit/c9914fadc1c2e90076601d8af8e3c57de5b3777e))
+
 ## [1.9.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.2...v1.9.3) (2026-12-03)
 
 ### 🐛 Bug Fixes
