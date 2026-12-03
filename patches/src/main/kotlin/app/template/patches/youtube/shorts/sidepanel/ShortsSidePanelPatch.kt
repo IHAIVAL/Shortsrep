@@ -2,6 +2,7 @@ package app.template.patches.youtube.shorts.sidepanel
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.patch
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
@@ -218,7 +219,50 @@ val shortsSidePanelPatch = patch(
             }
         }
 
-        // 10. Shorts layout landscape check. Replaced by the extension.
+        // 10. Panel on the left: the panel slides in from the left edge ...
+        EngagementPanelSlideFingerprint.method.apply {
+            val instructions = implementation!!.instructions.toList()
+            instructions.indices.filter { index ->
+                val instruction = instructions[index]
+                instruction.opcode == Opcode.INVOKE_VIRTUAL &&
+                        ((instruction as ReferenceInstruction).reference as MethodReference).let {
+                            it.definingClass == "Landroid/widget/RelativeLayout;" && it.name == "setTranslationX"
+                        }
+            }.forEach { index ->
+                val call = getInstruction<FiveRegisterInstruction>(index)
+                replaceInstruction(
+                    index,
+                    "invoke-static { v${call.registerC}, v${call.registerD} }, " +
+                            "$EXTENSION_SETTINGS_CLASS->setPanelTranslationX(Landroid/view/View;F)V"
+                )
+            }
+        }
+
+        //     ... and the Shorts player gets its margin on the start instead of the end. The
+        //     player margin setter applies a FrameLayout gravity, then a margin.
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+            method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
+                    method.implementation?.instructions?.any { instruction ->
+                        instruction.opcode == Opcode.CONST_CLASS &&
+                                (instruction as ReferenceInstruction).reference.toString() ==
+                                "Landroid/widget/FrameLayout\$LayoutParams;"
+                    } == true
+        }.apply {
+            val instructions = implementation!!.instructions.toList()
+            val applyIndex = instructions.indices.filter { index ->
+                val instruction = instructions[index]
+                instruction.opcode == Opcode.INVOKE_STATIC &&
+                        ((instruction as ReferenceInstruction).reference as MethodReference).parameterTypes
+                            .map { it.toString() }.let { it.size == 3 && it.first() == "Landroid/view/View;" }
+            }[1]
+            val playerRegister = getInstruction<FiveRegisterInstruction>(applyIndex).registerC
+            addInstructions(
+                applyIndex + 1,
+                "invoke-static { v$playerRegister, p1 }, $EXTENSION_SETTINGS_CLASS->mirrorPlayerMargin(Landroid/view/View;I)V"
+            )
+        }
+
+        // 11. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

@@ -209,3 +209,21 @@ internal object EngagementPanelAnimateStreamFingerprint : Fingerprint(
         literal(17L)
     )
 )
+
+/**
+ * Applies the engagement panel slide (translation) and size from the panel size stream.
+ *
+ * 21.30.216: Lagfj;->a(Ljava/lang/Object;)V
+ */
+internal object EngagementPanelSlideFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/widget/RelativeLayout;", name = "setTranslationX"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Landroid/widget/RelativeLayout;", "I", "I"),
+            returnType = "V"
+        )
+    )
+)

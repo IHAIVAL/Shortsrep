@@ -16,6 +16,7 @@ public final class ManhatanSettings {
     private static final String TAG = "ManhatanSettings";
 
     public static final String SHORTS_SIDE_PANEL = "manhatan_shorts_side_panel";
+    public static final String SHORTS_SIDE_PANEL_LEFT = "manhatan_shorts_side_panel_left";
     public static final String SCREENSHOT_VIDEO = "manhatan_screenshot_video";
     public static final String SCREENSHOT_SHORTS = "manhatan_screenshot_shorts";
     public static final String SCREENSHOT_JPEG = "manhatan_screenshot_jpeg";
@@ -409,6 +410,86 @@ public final class ManhatanSettings {
         return mapped;
     }
 
+    /** Whether the portrait side panel is placed on the left of the video. */
+    private static boolean portraitPanelOnLeft(android.content.res.Resources resources) {
+        if (!sidePanelEnabled() || !getBoolean(SHORTS_SIDE_PANEL_LEFT, true)) return false;
+        Configuration configuration = resources.getConfiguration();
+        return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+    }
+
+    private static int engagementPanelId;
+
+    private static boolean isEngagementPanel(android.view.View view) {
+        if (engagementPanelId == 0) {
+            engagementPanelId = view.getResources().getIdentifier(
+                    "app_engagement_panel", "id", view.getContext().getPackageName());
+        }
+        return engagementPanelId != 0 && view.getId() == engagementPanelId;
+    }
+
+    static final java.util.concurrent.atomic.AtomicInteger leftPanelCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicInteger leftPlayerCalls = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Injection point. Replaces the panel slide translation. The app slides the side panel in from
+     * the right edge; when the panel is on the left it slides in from the left edge instead.
+     */
+    public static void setPanelTranslationX(android.view.View view, float translation) {
+        try {
+            if (translation != 0f && isEngagementPanel(view) && portraitPanelOnLeft(view.getResources())) {
+                leftPanelCalls.incrementAndGet();
+                view.setTranslationX(-translation);
+                return;
+            }
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "setPanelTranslationX failure", ex);
+        }
+        view.setTranslationX(translation);
+    }
+
+    /**
+     * Injection point. Called after the app narrows the Shorts player for a side panel with an end
+     * margin. When the panel is on the left the margin moves to the start of the player.
+     */
+    public static void mirrorPlayerMargin(android.view.View player, int margin) {
+        try {
+            if (player == null || !portraitPanelOnLeft(player.getResources())) return;
+            if (!(player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+            android.view.ViewGroup.MarginLayoutParams params =
+                    (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
+            if (params.getMarginStart() == margin && params.getMarginEnd() == 0) return;
+            leftPlayerCalls.incrementAndGet();
+            params.setMarginStart(margin);
+            params.setMarginEnd(0);
+            player.setLayoutParams(params);
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "mirrorPlayerMargin failure", ex);
+        }
+    }
+
+    /** Puts the panel at the start (left) of its parent: CoordinatorLayout gravity field. */
+    private static void applyPanelGravity(android.view.View panel, android.view.ViewGroup.LayoutParams params) {
+        if (!portraitPanelOnLeft(panel.getResources())) return;
+        for (Class<?> type = params.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field gravity = type.getDeclaredField("c");
+                if (gravity.getType() != int.class) continue;
+                gravity.setAccessible(true);
+                int start = android.view.Gravity.START | android.view.Gravity.TOP;
+                if (gravity.getInt(params) != start) {
+                    gravity.setInt(params, start);
+                    panel.setLayoutParams(params);
+                }
+                return;
+            } catch (NoSuchFieldException ignored) {
+            } catch (Throwable ex) {
+                android.util.Log.e(TAG, "applyPanelGravity failure", ex);
+                return;
+            }
+        }
+    }
+
     /** Width of the 9:16 video at full height, leaving at least the minimum panel width. */
     private static int portraitContentWidth(android.util.DisplayMetrics metrics, int width) {
         int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
@@ -455,6 +536,7 @@ public final class ManhatanSettings {
                 ? ((android.view.View) parent).getWidth()
                 : metrics.widthPixels;
         int panelWidth = width - portraitContentWidth(metrics, width);
+        applyPanelGravity(panel, params);
         if (panelWidth <= 0 || params.width == panelWidth) return;
         panelWidthCalls.incrementAndGet();
         lastPanelWidth = params.width + " -> " + panelWidth;
@@ -487,6 +569,8 @@ public final class ManhatanSettings {
                 + SIZE_MAPPER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
+                + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
+                + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
                 + "panel animation config: " + animationConfigState + " calls=" + animationConfigCalls.get() + "\n"
                 + "panel layout width: calls=" + panelWidthCalls.get() + " last=" + lastPanelWidth + "\n"
                 + "side panel width function: " + sideWidthState + " calls=" + sideWidthCalls.get()
