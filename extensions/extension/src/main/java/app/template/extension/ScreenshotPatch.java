@@ -76,6 +76,7 @@ public final class ScreenshotPatch {
 
     private static final int BUTTON_SIZE_DP = 48;
     private static final int BUTTON_MARGIN_DP = 12;
+    private static final int SHORTS_BUTTON_GAP_DP = 12;
     private static final int MIN_PLAYER_WIDTH_DP = 240;
     private static final long SCAN_INTERVAL_MS = 300;
 
@@ -352,7 +353,8 @@ public final class ScreenshotPatch {
                 }
                 int height = button.getHeight() > 0 ? button.getHeight() : size;
                 x = columnRect.left;
-                y = columnRect.top - height;
+                // Raised a little, since this cell has no label under its icon.
+                y = columnRect.top - height - dp(decor, SHORTS_BUTTON_GAP_DP);
             } else if (isShorts) {
                 // Column not found or hidden, such as with the comments open.
                 hideButton();
