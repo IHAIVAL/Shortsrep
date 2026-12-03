@@ -1,3 +1,9 @@
+## [1.13.7](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.6...v1.13.7) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* return to the regular comments sheet after folding to the cover screen ([a1e6153](https://github.com/IHAIVAL/Shortsrep/commit/a1e61534748063696bfb966ee9a1e53e55d209e8))
+
 ## [1.13.6](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.5...v1.13.6) (2026-12-03)
 
 ### 🐛 Bug Fixes
