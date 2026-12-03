@@ -148,7 +148,30 @@ val shortsSidePanelPatch = patch(
             }
         }
 
-        // 7. Shorts layout landscape check. Replaced by the extension.
+        // 7. Engagement panel layout: after each layout update, narrow the panel to the space
+        //    beside the video. The update is applied with a static helper
+        //    (View, LayoutSpec, Class) -> void.
+        EngagementPanelLayoutFingerprint.method.apply {
+            val instructions = implementation!!.instructions.toList()
+            val applyIndexes = instructions.indices.filter { index ->
+                val instruction = instructions[index]
+                if (instruction.opcode != Opcode.INVOKE_STATIC) return@filter false
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                val parameters = reference.parameterTypes.map { it.toString() }
+                reference.returnType == "V" && parameters.size == 3 &&
+                        parameters.first() == "Landroid/view/View;" && parameters.last() == "Ljava/lang/Class;"
+            }
+            check(applyIndexes.isNotEmpty()) { "Engagement panel layout update not found" }
+            applyIndexes.asReversed().forEach { index ->
+                val viewRegister = getInstruction<FiveRegisterInstruction>(index).registerC
+                addInstructions(
+                    index + 1,
+                    "invoke-static { v$viewRegister }, $EXTENSION_SETTINGS_CLASS->enforceSidePanelWidth(Landroid/view/View;)V"
+                )
+            }
+        }
+
+        // 8. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

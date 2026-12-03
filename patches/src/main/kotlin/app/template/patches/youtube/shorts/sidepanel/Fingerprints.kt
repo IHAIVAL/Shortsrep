@@ -154,3 +154,19 @@ internal object EngagementPanelSizeSelectFingerprint : Fingerprint(
         literal(20L)
     )
 )
+
+/**
+ * Applies the engagement panel layout (width, gravity, padding) from the panel layout state.
+ *
+ * 21.30.216: Lajwf;->a(Ljava/lang/Object;)V
+ */
+internal object EngagementPanelLayoutFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        literal(45400535L),
+        literal(8388613L),
+        methodCall(definingClass = "Landroid/widget/RelativeLayout;", name = "setPaddingRelative")
+    )
+)

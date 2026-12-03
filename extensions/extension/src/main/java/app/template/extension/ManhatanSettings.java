@@ -268,11 +268,9 @@ public final class ManhatanSettings {
                                     && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
                                 android.util.DisplayMetrics metrics = resources.getDisplayMetrics();
                                 int width = (Integer) value;
-                                int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
-                                int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
                                 // The value is the width left for the content (the video),
                                 // the panel takes the rest of the screen.
-                                int contentWidth = Math.min(videoWidth, width - minimum);
+                                int contentWidth = portraitContentWidth(metrics, width);
                                 if (contentWidth > 0 && contentWidth < width) {
                                     sideWidthCalls.incrementAndGet();
                                     lastSideWidth = width + " -> " + contentWidth;
@@ -289,6 +287,59 @@ public final class ManhatanSettings {
             android.util.Log.e(TAG, "Could not replace the side size function", ex);
             return original;
         }
+    }
+
+    /** Width of the 9:16 video at full height, leaving at least the minimum panel width. */
+    private static int portraitContentWidth(android.util.DisplayMetrics metrics, int width) {
+        int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
+        int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
+        return Math.min(videoWidth, width - minimum);
+    }
+
+    static final java.util.Set<android.view.View> sizedPanels =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    static final java.util.concurrent.atomic.AtomicInteger panelWidthCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastPanelWidth = "-";
+
+    /**
+     * Injection point. Called after the app sets the engagement panel layout. In portrait the app
+     * makes the panel as wide as the screen; on large screens it is narrowed to the space beside
+     * the video, and kept that way when the app lays it out again.
+     */
+    public static void enforceSidePanelWidth(android.view.View panel) {
+        try {
+            applySidePanelWidth(panel);
+            if (sizedPanels.add(panel)) {
+                panel.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                                 oldLeft, oldTop, oldRight, oldBottom) ->
+                        view.post(() -> applySidePanelWidth(view)));
+            }
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "enforceSidePanelWidth failure", ex);
+        }
+    }
+
+    private static void applySidePanelWidth(android.view.View panel) {
+        if (!sidePanelEnabled()) return;
+        android.content.res.Resources resources = panel.getResources();
+        Configuration configuration = resources.getConfiguration();
+        if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                || configuration.smallestScreenWidthDp < LARGE_SCREEN_DP) {
+            return;
+        }
+        android.view.ViewGroup.LayoutParams params = panel.getLayoutParams();
+        if (params == null) return;
+        android.util.DisplayMetrics metrics = resources.getDisplayMetrics();
+        android.view.ViewParent parent = panel.getParent();
+        int width = parent instanceof android.view.View && ((android.view.View) parent).getWidth() > 0
+                ? ((android.view.View) parent).getWidth()
+                : metrics.widthPixels;
+        int panelWidth = width - portraitContentWidth(metrics, width);
+        if (panelWidth <= 0 || params.width == panelWidth) return;
+        panelWidthCalls.incrementAndGet();
+        lastPanelWidth = params.width + " -> " + panelWidth;
+        params.width = panelWidth;
+        panel.setLayoutParams(params);
     }
 
     private static boolean isLargeScreen() {
@@ -314,6 +365,7 @@ public final class ManhatanSettings {
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
                 + CONTAINER_MAPPER.report()
                 + SIZE_MAPPER.report()
+                + "panel layout width: calls=" + panelWidthCalls.get() + " last=" + lastPanelWidth + "\n"
                 + "side panel width function: " + sideWidthState + " calls=" + sideWidthCalls.get()
                 + " last=" + lastSideWidth + "\n"
                 + "shorts side panel stream: " + shortsSideStreamState

@@ -85,6 +85,13 @@ final class DebugDump {
         } else {
             out.append(" [offscreen ").append(view.getWidth()).append('x').append(view.getHeight()).append(']');
         }
+        if (view.getTranslationX() != 0f || view.getTranslationY() != 0f) {
+            out.append(" t=").append((int) view.getTranslationX()).append(',').append((int) view.getTranslationY());
+        }
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params != null && (params.width >= 0 && params.width != view.getWidth())) {
+            out.append(" lpw=").append(params.width);
+        }
         CharSequence description = view.getContentDescription();
         if (description != null && description.length() > 0) {
             out.append(" desc=\"").append(trim(description)).append('"');
