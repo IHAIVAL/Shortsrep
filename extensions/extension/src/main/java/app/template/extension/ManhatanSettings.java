@@ -241,10 +241,10 @@ public final class ManhatanSettings {
     private static final int MIN_PORTRAIT_PANEL_DP = 240;
 
     /**
-     * Injection point. Replaces the function that turns the side panel width into the panel size.
-     * In landscape the app computes a partial width; in portrait it would use the full width and
-     * hide the video. In portrait on large screens the panel gets the space the 9:16 video does
-     * not need at full height, so the video keeps its largest size.
+     * Injection point. Replaces the function that turns the content width beside the side panel
+     * into the panel size. In portrait the app passes the full screen width, which leaves no room
+     * for the panel. On large screens in portrait the content gets the width of the 9:16 video at
+     * full height, so the video keeps its largest size, and the panel gets the rest.
      */
     public static Object replaceSideSizeMapper(Object original) {
         try {
@@ -270,11 +270,13 @@ public final class ManhatanSettings {
                                 int width = (Integer) value;
                                 int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
                                 int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
-                                int panelWidth = Math.max(width - videoWidth, minimum);
-                                if (panelWidth < width) {
+                                // The value is the width left for the content (the video),
+                                // the panel takes the rest of the screen.
+                                int contentWidth = Math.min(videoWidth, width - minimum);
+                                if (contentWidth > 0 && contentWidth < width) {
                                     sideWidthCalls.incrementAndGet();
-                                    lastSideWidth = width + " -> " + panelWidth;
-                                    args = new Object[]{panelWidth};
+                                    lastSideWidth = width + " -> " + contentWidth;
+                                    args = new Object[]{contentWidth};
                                 }
                             }
                         }
