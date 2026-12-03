@@ -1,3 +1,9 @@
+## [1.12.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.11.0...v1.12.0) (2026-12-03)
+
+### ✨ New Features
+
+* Shorts ambient glow and left/right panel switch in landscape ([48f35f6](https://github.com/IHAIVAL/Shortsrep/commit/48f35f6cec753e7c2c16fc5d139359bdd5321641))
+
 ## [1.11.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.2...v1.11.0) (2026-12-03)
 
 ### ✨ New Features
