@@ -714,7 +714,7 @@ public final class ManhatanSettings {
         if (!(panel instanceof android.view.ViewGroup)) return;
         android.content.res.Resources resources = panel.getResources();
         int closeId = resources.getIdentifier("close_button", "id", panel.getContext().getPackageName());
-        android.view.View close = closeId == 0 ? null : panel.findViewById(closeId);
+        android.view.View close = closeId == 0 ? null : findShownById(panel, closeId);
         if (close == null || !(close.getParent() instanceof android.view.ViewGroup)) {
             toggleState = "no close button (id " + closeId + ")";
             return;
@@ -862,11 +862,42 @@ public final class ManhatanSettings {
                 : metrics.widthPixels;
         int panelWidth = width - portraitContentWidth(metrics, width);
         applyPanelGravity(panel, params);
-        if (panelWidth <= 0 || params.width == panelWidth) return;
-        panelWidthCalls.incrementAndGet();
-        lastPanelWidth = params.width + " -> " + panelWidth;
-        params.width = panelWidth;
-        panel.setLayoutParams(params);
+        // The panel ends where the video ends, above the navigation bar, so its rounded bottom
+        // corner shows instead of running into the gesture bar.
+        int panelHeight = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        if (parent instanceof android.view.View && ((android.view.View) parent).getHeight() > 0) {
+            android.view.WindowInsets insets = panel.getRootWindowInsets();
+            int bottomInset = insets == null ? 0 : insets.getSystemWindowInsetBottom();
+            if (bottomInset > 0) panelHeight = ((android.view.View) parent).getHeight() - bottomInset;
+        }
+        boolean changed = false;
+        if (panelWidth > 0 && params.width != panelWidth) {
+            panelWidthCalls.incrementAndGet();
+            lastPanelWidth = params.width + " -> " + panelWidth;
+            params.width = panelWidth;
+            changed = true;
+        }
+        if (params.height != panelHeight) {
+            params.height = panelHeight;
+            lastPanelHeight = String.valueOf(panelHeight);
+            changed = true;
+        }
+        if (changed) panel.setLayoutParams(params);
+    }
+
+    static volatile String lastPanelHeight = "-";
+
+    /** The shown view with this id in the group, if any (headers can have hidden variants). */
+    private static android.view.View findShownById(android.view.View view, int id) {
+        if (view.getId() == id && view.isShown()) return view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                android.view.View found = findShownById(group.getChildAt(i), id);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static boolean isLargeScreen() {
@@ -895,7 +926,7 @@ public final class ManhatanSettings {
                 + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
-                + "side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
+                + "panel height: " + lastPanelHeight + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
                 + " corner overrides: " + cornerCalls.get() + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
                 + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
