@@ -1,3 +1,9 @@
+## [1.13.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.1...v1.13.2) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* round the Shorts side panel corners on either side, show the side switch, keep the seek bar beside the panel ([6ebe96f](https://github.com/IHAIVAL/Shortsrep/commit/6ebe96fdc79149e2cf8cc5fd859f6c1be282595a))
+
 ## [1.13.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.0...v1.13.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
