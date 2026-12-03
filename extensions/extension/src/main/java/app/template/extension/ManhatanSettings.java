@@ -427,7 +427,7 @@ public final class ManhatanSettings {
         shortsPlayer = new java.lang.ref.WeakReference<>(player);
         shortsPlayerLayout = new java.lang.ref.WeakReference<>(layout);
         player.post(ManhatanSettings::applyPlayerTopMargin);
-        AmbientMode.attach(player);
+        ShortsStatusBar.attach(player);
     }
 
     private static void applyPlayerTopMargin() {
@@ -440,6 +440,10 @@ public final class ManhatanSettings {
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "applyPlayerTopMargin failure", ex);
         }
+    }
+
+    static int statusBarHeightForShorts() {
+        return statusBarHeight();
     }
 
     /** Status bar height, from the window insets of the Shorts player when it is attached. */
@@ -457,7 +461,7 @@ public final class ManhatanSettings {
     }
 
     /** The Shorts video is kept below the status bar in large portrait, as when a panel is open. */
-    private static boolean keepShortsBelowStatusBar() {
+    static boolean keepShortsBelowStatusBar() {
         if (!sidePanelEnabled()) return false;
         Configuration configuration = appResources().getConfiguration();
         return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
@@ -840,7 +844,7 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + AmbientMode.report()
+                + ShortsStatusBar.report()
                 + "shorts player on screen: " + isShortsActive() + " top margin: " + lastTopMargin + "\n"
                 + CONTAINER_COMBINER.report()
                 + SIZE_COMBINER.report()

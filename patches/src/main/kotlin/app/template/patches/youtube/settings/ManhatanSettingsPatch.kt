@@ -36,10 +36,10 @@ private val SCREEN = """
                 android:dependency="manhatan_shorts_side_panel"
                 android:defaultValue="true" />
             <SwitchPreference
-                android:key="manhatan_shorts_ambient"
-                android:title="Shorts 앰비언트 효과"
-                android:summaryOn="영상 주변(상단바, 좌우 빈 공간)을 영상 색으로 은은하게 채움. 배터리를 조금 더 씀"
-                android:summaryOff="빈 공간은 검정"
+                android:key="manhatan_shorts_status_bar_tint"
+                android:title="Shorts 상단바 배경"
+                android:summaryOn="펼친 세로 화면에서 영상 위 상단바 영역을 반투명 회색으로 (라이트: 밝은 회색, 다크: 짙은 회색)"
+                android:summaryOff="검정"
                 android:defaultValue="true" />
             <SwitchPreference
                 android:key="manhatan_screenshot_video"
