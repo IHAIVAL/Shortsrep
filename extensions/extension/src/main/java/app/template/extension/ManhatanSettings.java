@@ -321,12 +321,12 @@ public final class ManhatanSettings {
                                 int offset = (Integer) value;
                                 int screenWidth = metrics.widthPixels;
                                 int panelWidth = screenWidth - portraitContentWidth(metrics, screenWidth);
-                                // In portrait the slide starts at the screen width and ends
-                                // near the panel width before the final 0. Map that range onto
-                                // panel width .. 0, so the panel slides in from the edge.
-                                if (panelWidth > 0 && offset > panelWidth && screenWidth > panelWidth) {
-                                    int mapped = Math.round(panelWidth * Math.min(1f,
-                                            (offset - panelWidth) / (float) (screenWidth - panelWidth)));
+                                // In portrait the app slides between the screen size and
+                                // about the panel width, then jumps to 0 (open) or ends at the
+                                // screen size (closed). Map each slide onto 0 .. panel width.
+                                int slideEnd = Math.max(metrics.widthPixels, metrics.heightPixels);
+                                int mapped = mapPortraitSlide(offset, panelWidth, slideEnd);
+                                if (mapped != offset) {
                                     sideWidthCalls.incrementAndGet();
                                     lastSideWidth = offset + " -> " + mapped;
                                     args = new Object[]{mapped};
@@ -370,6 +370,43 @@ public final class ManhatanSettings {
         floatingCalls.incrementAndGet();
         lastFloating = original + " (style " + panelStyle + ") -> " + result;
         return result;
+    }
+
+    private static boolean slideClosing;
+    private static int slideStart = -1;
+    private static int lastMappedSlide = -1;
+
+    /**
+     * Maps one panel offset of a portrait slide. Offsets up to the panel width are used as they
+     * are. A larger offset starts a slide: when the panel was showing it is closing and the slide
+     * runs from its first offset up to the screen size, otherwise it is opening and runs from its
+     * first offset down to the panel width.
+     */
+    private static synchronized int mapPortraitSlide(int offset, int panelWidth, int slideEnd) {
+        int mapped;
+        if (offset <= panelWidth || panelWidth <= 0) {
+            slideStart = -1;
+            mapped = offset;
+        } else {
+            if (slideStart < 0) {
+                slideStart = offset;
+                slideClosing = lastMappedSlide >= 0 && lastMappedSlide < panelWidth / 2;
+            }
+            float progress;
+            if (slideClosing) {
+                progress = slideEnd > slideStart
+                        ? (offset - slideStart) / (float) (slideEnd - slideStart)
+                        : 1f;
+            } else {
+                progress = slideStart > panelWidth
+                        ? (offset - panelWidth) / (float) (slideStart - panelWidth)
+                        : 1f;
+            }
+            progress = Math.max(0f, Math.min(1f, progress));
+            mapped = Math.round(panelWidth * progress);
+        }
+        lastMappedSlide = mapped;
+        return mapped;
     }
 
     /** Width of the 9:16 video at full height, leaving at least the minimum panel width. */
