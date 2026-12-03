@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T06:42:24",
-  "description": "## [1.10.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.0...v1.10.1) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* keep regular panels (posts, videos) unchanged in portrait ([c5cd9cf](https://github.com/IHAIVAL/Shortsrep/commit/c5cd9cff610fc2143eb798a6231e4fc152c7adc0))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.10.1/patches-1.10.1.mpp",
+  "created_at": "2026-12-03T06:51:20",
+  "description": "## [1.10.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.1...v1.10.2) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* keep the portrait Shorts video below the status bar and fill the space beside the panel ([1f89a2f](https://github.com/IHAIVAL/Shortsrep/commit/1f89a2f041ef4dce767f2bf3db5795adc469226f))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.10.2/patches-1.10.2.mpp",
   "signature_download_url": "",
-  "version": "1.10.1"
+  "version": "1.10.2"
 }
