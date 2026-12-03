@@ -1,3 +1,9 @@
+## [1.9.8](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.7...v1.9.8) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* republish the Shorts side panel slide animation release ([44c6c97](https://github.com/IHAIVAL/Shortsrep/commit/44c6c9705ecbd6844499f9423c67936ce432588c))
+
 ## [1.9.7](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.6...v1.9.7) (2026-12-03)
 
 ### 🐛 Bug Fixes
