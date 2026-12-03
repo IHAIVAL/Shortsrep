@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.10...v1.10.0) (2026-12-03)
+
+### ✨ New Features
+
+* place the portrait Shorts comments side panel on the left ([701eb5a](https://github.com/IHAIVAL/Shortsrep/commit/701eb5aa38c54c9dfbb387de2c2ec4e93d193248))
+
 ## [1.9.10](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.9...v1.9.10) (2026-12-03)
 
 ### 🐛 Bug Fixes
