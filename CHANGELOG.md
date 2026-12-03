@@ -1,3 +1,10 @@
+## [1.13.10](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.9...v1.13.10) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep the Shorts side panel after returning from another app and close it fully above the gesture bar ([7fa576a](https://github.com/IHAIVAL/Shortsrep/commit/7fa576a375c35dce44b23ae6f602948de4c8c97f))
+* stop keeping the Shorts video below the status bar ([5d5cfde](https://github.com/IHAIVAL/Shortsrep/commit/5d5cfde64c36f9a7a3bb9eddc0e30bae67c13b5b))
+
 ## [1.13.9](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.8...v1.13.9) (2026-12-03)
 
 ### 🐛 Bug Fixes
