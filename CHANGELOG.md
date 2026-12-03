@@ -1,3 +1,9 @@
+## [1.13.8](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.7...v1.13.8) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* show the Shorts video on the cover screen after folding and keep the side panel above the gesture bar ([41fa0aa](https://github.com/IHAIVAL/Shortsrep/commit/41fa0aa3d2f2963f5187f135237635adb1433e27))
+
 ## [1.13.7](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.6...v1.13.7) (2026-12-03)
 
 ### 🐛 Bug Fixes
