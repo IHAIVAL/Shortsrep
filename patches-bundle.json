@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T06:55:41",
-  "description": "## [1.11.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.2...v1.11.0) (2026-12-03)\n\n### ✨ New Features\n\n* add a left/right switch button to the Shorts comments side panel header ([4cb13a0](https://github.com/IHAIVAL/Shortsrep/commit/4cb13a083bd786f0c0e4cf928117ee90098fbd6b))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.11.0/patches-1.11.0.mpp",
+  "created_at": "2026-12-03T07:00:36",
+  "description": "## [1.12.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.11.0...v1.12.0) (2026-12-03)\n\n### ✨ New Features\n\n* Shorts ambient glow and left/right panel switch in landscape ([48f35f6](https://github.com/IHAIVAL/Shortsrep/commit/48f35f6cec753e7c2c16fc5d139359bdd5321641))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.12.0/patches-1.12.0.mpp",
   "signature_download_url": "",
-  "version": "1.11.0"
+  "version": "1.12.0"
 }
