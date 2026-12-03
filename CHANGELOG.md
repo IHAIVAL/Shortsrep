@@ -1,3 +1,9 @@
+## [1.13.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.0...v1.13.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* move the Shorts overlay beside the left side panel and smooth the portrait slide ([2401526](https://github.com/IHAIVAL/Shortsrep/commit/24015264ea12cf29df7d029af4adbfcba7ddf15f))
+
 ## [1.13.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.12.0...v1.13.0) (2026-12-03)
 
 ### ✨ New Features
