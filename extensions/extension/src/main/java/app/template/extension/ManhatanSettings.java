@@ -631,6 +631,10 @@ public final class ManhatanSettings {
         view.setTranslationX(translation);
     }
 
+    /** Views whose start margin was set for the left panel, cleared again on the cover screen. */
+    static final java.util.Set<android.view.View> mirroredViews =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     /**
      * Injection point. Called after the app narrows the Shorts player for a side panel with an end
      * margin. When the panel is on the left the margin moves to the start of the player.
@@ -643,6 +647,18 @@ public final class ManhatanSettings {
                 if (!"0/0".equals(lastTimeBarMargin) && !"-".equals(lastTimeBarMargin)) {
                     applyTimeBarMargin(player, 0, 0);
                 }
+                // A start margin this hook set for the left panel stays on the view after folding,
+                // because the app only sets the end margin. Clear it so the video fills the cover
+                // screen again.
+                if (mirroredViews.remove(player)
+                        && player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+                    android.view.ViewGroup.MarginLayoutParams params =
+                            (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
+                    if (params.getMarginStart() != 0) {
+                        params.setMarginStart(0);
+                        player.setLayoutParams(params);
+                    }
+                }
                 return;
             }
             if (!(player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
@@ -652,6 +668,7 @@ public final class ManhatanSettings {
             android.view.ViewGroup.MarginLayoutParams params =
                     (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
             applyTimeBarMargin(player, start, end);
+            if (start != 0) mirroredViews.add(player);
             if (params.getMarginStart() == start && params.getMarginEnd() == end) return;
             leftPlayerCalls.incrementAndGet();
             params.setMarginStart(start);
@@ -917,8 +934,7 @@ public final class ManhatanSettings {
         // corner shows instead of running into the gesture bar.
         int panelHeight = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
         if (parent instanceof android.view.View && ((android.view.View) parent).getHeight() > 0) {
-            android.view.WindowInsets insets = panel.getRootWindowInsets();
-            int bottomInset = insets == null ? 0 : insets.getSystemWindowInsetBottom();
+            int bottomInset = panelBottomInset(panel, (android.view.View) parent);
             if (bottomInset > 0) panelHeight = ((android.view.View) parent).getHeight() - bottomInset;
         }
         boolean changed = false;
@@ -937,6 +953,34 @@ public final class ManhatanSettings {
     }
 
     static volatile String lastPanelHeight = "-";
+
+    /**
+     * Space at the bottom of the panel's parent that the panel must leave free for the gesture
+     * bar. The window insets can already be consumed when the panel is laid out, so the bottom of
+     * the Shorts player (which stops above the gesture bar) is used as well.
+     */
+    private static int panelBottomInset(android.view.View panel, android.view.View parent) {
+        int inset = 0;
+        android.view.WindowInsets insets = panel.getRootWindowInsets();
+        if (insets != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                inset = insets.getInsetsIgnoringVisibility(
+                        android.view.WindowInsets.Type.navigationBars()).bottom;
+            } else {
+                inset = insets.getSystemWindowInsetBottom();
+            }
+        }
+        android.view.View player = shortsPlayer == null ? null : shortsPlayer.get();
+        if (player != null && player.isShown() && player.getHeight() > 0) {
+            int[] playerPos = new int[2];
+            int[] parentPos = new int[2];
+            player.getLocationOnScreen(playerPos);
+            parent.getLocationOnScreen(parentPos);
+            int gap = parentPos[1] + parent.getHeight() - (playerPos[1] + player.getHeight());
+            if (gap > inset && gap < parent.getHeight() / 4) inset = gap;
+        }
+        return inset;
+    }
 
     /** The shown view with this id in the group, if any (headers can have hidden variants). */
     private static android.view.View findShownById(android.view.View view, int id) {
