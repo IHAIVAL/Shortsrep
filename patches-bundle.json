@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T07:23:08",
-  "description": "## [1.13.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.1...v1.13.2) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* round the Shorts side panel corners on either side, show the side switch, keep the seek bar beside the panel ([6ebe96f](https://github.com/IHAIVAL/Shortsrep/commit/6ebe96fdc79149e2cf8cc5fd859f6c1be282595a))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.2/patches-1.13.2.mpp",
+  "created_at": "2026-12-03T07:30:58",
+  "description": "## [1.13.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.2...v1.13.3) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* show the side switch in the visible panel header and end the Shorts side panel above the navigation bar ([12d60c2](https://github.com/IHAIVAL/Shortsrep/commit/12d60c25c174d3933656d264e2cd887df36cb7c5))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.3/patches-1.13.3.mpp",
   "signature_download_url": "",
-  "version": "1.13.2"
+  "version": "1.13.3"
 }
