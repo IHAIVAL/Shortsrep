@@ -1,3 +1,9 @@
+## [1.13.14](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.13...v1.13.14) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* use the bold Shorts camera icon without a label for the Shorts screenshot button ([7744c49](https://github.com/IHAIVAL/Shortsrep/commit/7744c49588071009379cd0ec58214f2d52252740))
+
 ## [1.13.13](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.12...v1.13.13) (2026-12-03)
 
 ### 🐛 Bug Fixes
