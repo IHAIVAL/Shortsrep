@@ -60,6 +60,11 @@ public final class ScreenshotPatch {
     private static final String OVERLAY_BUTTON = "app.morphe.extension.youtube.videoplayer.PlayerOverlayButton";
     /** Icon of the app, tinted white for the overlay button row. */
     private static final String OVERLAY_ICON = "yt_outline_camera_black_24";
+    /**
+     * Icon for the regular player button row: the Material outlined camera, with the same stroke
+     * weight as the other buttons in that row (copy, captions). Falls back to {@link #OVERLAY_ICON}.
+     */
+    private static final String PLAYER_ROW_ICON = "quantum_gm_ic_photo_camera_vd_theme_24";
 
     /**
      * Container of the Shorts footer: title, channel and the right action column.
@@ -121,7 +126,9 @@ public final class ScreenshotPatch {
             Method addButton = Class.forName(OVERLAY_BUTTON).getMethod("addButton",
                     View.class, String.class, View.OnClickListener.class, View.OnLongClickListener.class);
             View.OnClickListener onClick = ScreenshotPatch::captureFromView;
-            ImageView button = (ImageView) addButton.invoke(null, sourceButton, OVERLAY_ICON, onClick, null);
+            String icon = sourceButton.getResources().getIdentifier(PLAYER_ROW_ICON, "drawable",
+                    sourceButton.getContext().getPackageName()) != 0 ? PLAYER_ROW_ICON : OVERLAY_ICON;
+            ImageView button = (ImageView) addButton.invoke(null, sourceButton, icon, onClick, null);
             if (button != null) {
                 button.setColorFilter(Color.WHITE);
                 button.setContentDescription("Save video frame");
