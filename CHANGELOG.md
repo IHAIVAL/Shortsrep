@@ -1,3 +1,9 @@
+## [1.11.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.2...v1.11.0) (2026-12-03)
+
+### ✨ New Features
+
+* add a left/right switch button to the Shorts comments side panel header ([4cb13a0](https://github.com/IHAIVAL/Shortsrep/commit/4cb13a083bd786f0c0e4cf928117ee90098fbd6b))
+
 ## [1.10.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.1...v1.10.2) (2026-12-03)
 
 ### 🐛 Bug Fixes
