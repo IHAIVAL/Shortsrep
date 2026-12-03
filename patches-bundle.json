@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T08:23:05",
-  "description": "## [1.13.9](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.8...v1.13.9) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* size the Shorts side panel before its first frame after unfolding ([8579eac](https://github.com/IHAIVAL/Shortsrep/commit/8579eacde96e8030c74e8ff1c2759404205a9d3c))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.9/patches-1.13.9.mpp",
+  "created_at": "2026-12-03T08:37:06",
+  "description": "## [1.13.10](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.9...v1.13.10) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* keep the Shorts side panel after returning from another app and close it fully above the gesture bar ([7fa576a](https://github.com/IHAIVAL/Shortsrep/commit/7fa576a375c35dce44b23ae6f602948de4c8c97f))\n* stop keeping the Shorts video below the status bar ([5d5cfde](https://github.com/IHAIVAL/Shortsrep/commit/5d5cfde64c36f9a7a3bb9eddc0e30bae67c13b5b))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.10/patches-1.13.10.mpp",
   "signature_download_url": "",
-  "version": "1.13.9"
+  "version": "1.13.10"
 }
