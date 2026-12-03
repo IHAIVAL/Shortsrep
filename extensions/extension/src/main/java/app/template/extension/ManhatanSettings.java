@@ -489,8 +489,16 @@ public final class ManhatanSettings {
         return id != 0 ? resources.getDimensionPixelSize(id) : 0;
     }
 
-    /** The Shorts video is kept below the status bar in large portrait, as when a panel is open. */
+    /**
+     * Whether the Shorts video is kept below the status bar in large portrait. Turned off: the app
+     * places the video itself again.
+     */
     static boolean keepShortsBelowStatusBar() {
+        return false;
+    }
+
+    /** Large portrait with the side panel enabled, where the panel width is worked out. */
+    static boolean largePortraitSidePanel() {
         if (!sidePanelEnabled()) return false;
         Configuration configuration = currentResources().getConfiguration();
         return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
@@ -891,7 +899,7 @@ public final class ManhatanSettings {
                 && ((android.view.View) player.getParent()).getHeight() > 0) {
             height = ((android.view.View) player.getParent()).getHeight();
         }
-        if (keepShortsBelowStatusBar()) height -= statusBarHeight();
+        if (largePortraitSidePanel()) height -= statusBarHeight();
         int videoWidth = Math.round(height * 9f / 16f);
         int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
         return Math.min(videoWidth, width - minimum);
