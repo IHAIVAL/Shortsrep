@@ -189,7 +189,36 @@ val shortsSidePanelPatch = patch(
             }
         }
 
-        // 9. Shorts layout landscape check. Replaced by the extension.
+        // 9. Engagement panel slide animation: it is only enabled in landscape. The configuration
+        //    streams it reads (configStream.share(), the first parameter's type to the return
+        //    type) are wrapped to report landscape on large screens in portrait.
+        EngagementPanelAnimateStreamFingerprint.method.apply {
+            val configType = parameterTypes.first().toString()
+            val streamType = returnType
+            val instructions = implementation!!.instructions.toList()
+            val shareIndexes = instructions.indices.filter { index ->
+                val instruction = instructions[index]
+                if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                reference.definingClass == configType && reference.returnType == streamType &&
+                        reference.parameterTypes.size == 1 &&
+                        instructions.getOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT
+            }
+            check(shareIndexes.isNotEmpty()) { "Panel animation configuration stream not found" }
+            shareIndexes.asReversed().forEach { index ->
+                val register = getInstruction<OneRegisterInstruction>(index + 1).registerA
+                addInstructions(
+                    index + 2,
+                    """
+                        invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->wrapPanelAnimationConfigStream(Ljava/lang/Object;)Ljava/lang/Object;
+                        move-result-object v$register
+                        check-cast v$register, $streamType
+                    """
+                )
+            }
+        }
+
+        // 10. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

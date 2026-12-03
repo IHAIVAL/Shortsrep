@@ -141,6 +141,53 @@ public final class ManhatanSettings {
         }
     }
 
+    static volatile String animationConfigState = "not wrapped";
+    static final java.util.concurrent.atomic.AtomicInteger animationConfigCalls = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Injection point. Wraps the configuration stream that decides whether the engagement panel
+     * slides in and out. The app only animates the side panel in landscape; on large screens in
+     * portrait the configuration is reported as landscape to it, so the side panel slides too.
+     */
+    public static Object wrapPanelAnimationConfigStream(Object stream) {
+        if (stream == null) return null;
+        try {
+            Class<?> functionInterface = Class.forName("bspv");
+            java.lang.reflect.Method map = Class.forName("bsnn").getMethod("T", functionInterface);
+            Object function = java.lang.reflect.Proxy.newProxyInstance(
+                    functionInterface.getClassLoader(),
+                    new Class<?>[]{functionInterface},
+                    (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            switch (method.getName()) {
+                                case "equals": return proxy == args[0];
+                                case "hashCode": return System.identityHashCode(proxy);
+                                default: return "ManhatanPanelAnimationConfig";
+                            }
+                        }
+                        Object value = args[0];
+                        if (value instanceof Configuration && sidePanelEnabled()) {
+                            Configuration configuration = (Configuration) value;
+                            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                                    && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
+                                Configuration landscape = new Configuration(configuration);
+                                landscape.orientation = Configuration.ORIENTATION_LANDSCAPE;
+                                animationConfigCalls.incrementAndGet();
+                                return landscape;
+                            }
+                        }
+                        return value;
+                    });
+            Object wrapped = map.invoke(stream, function);
+            animationConfigState = "wrapped";
+            return wrapped;
+        } catch (Throwable ex) {
+            animationConfigState = "wrap failed: " + ex;
+            android.util.Log.e(TAG, "Could not wrap the panel animation configuration stream", ex);
+            return stream;
+        }
+    }
+
     /**
      * Injection point. Replaces the function that maps the configuration to "landscape" for the
      * engagement panel container. The container places the panel beside the content when it is
@@ -398,6 +445,7 @@ public final class ManhatanSettings {
                 + SIZE_MAPPER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
+                + "panel animation config: " + animationConfigState + " calls=" + animationConfigCalls.get() + "\n"
                 + "panel layout width: calls=" + panelWidthCalls.get() + " last=" + lastPanelWidth + "\n"
                 + "side panel width function: " + sideWidthState + " calls=" + sideWidthCalls.get()
                 + " last=" + lastSideWidth + "\n"

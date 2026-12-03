@@ -191,3 +191,21 @@ internal object EngagementPanelCornerStyleFingerprint : Fingerprint(
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
     )
 )
+
+/**
+ * Engagement panel: "animate the side panel" stream. Combines the side panel stream with the
+ * configuration stream, and only animates in landscape.
+ *
+ * 21.30.216: Lakgv;->t(Lbsny; Lbsnn; Lafpa; Z)Lbsnn;
+ */
+internal object EngagementPanelAnimateStreamFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "L",
+    parameters = listOf("L", "L", "L", "Z"),
+    filters = listOf(
+        literal(8L),
+        literal(14L),
+        literal(4L),
+        literal(17L)
+    )
+)
