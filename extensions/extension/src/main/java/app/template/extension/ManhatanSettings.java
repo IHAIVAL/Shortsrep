@@ -336,7 +336,10 @@ public final class ManhatanSettings {
                                 // In portrait the app slides between the screen size and
                                 // about the panel width, then jumps to 0 (open) or ends at the
                                 // screen size (closed). Map each slide onto 0 .. panel width.
-                                int slideEnd = Math.max(metrics.widthPixels, metrics.heightPixels);
+                                // The slide ends at the panel height, which stops above the
+                                // gesture bar.
+                                int slideEnd = panelHeightPx > 0 ? panelHeightPx
+                                        : Math.max(metrics.widthPixels, metrics.heightPixels);
                                 int mapped = mapPortraitSlide(offset, panelWidth, slideEnd);
                                 if (mapped != offset) {
                                     sideWidthCalls.incrementAndGet();
@@ -517,7 +520,17 @@ public final class ManhatanSettings {
     /** Whether the Shorts player is on screen, so a panel opening now belongs to Shorts. */
     private static boolean isShortsActive() {
         android.view.View player = shortsPlayer.get();
-        return player != null && player.isAttachedToWindow() && player.isShown();
+        if (player == null || !player.isAttachedToWindow()) return false;
+        // isShown() is false while the app is in the background, because the window's root view
+        // is hidden then. When returning from another app the panel is laid out before the root
+        // view is shown again, so the root view's own visibility is ignored here.
+        android.view.View view = player;
+        while (true) {
+            android.view.ViewParent parent = view.getParent();
+            if (!(parent instanceof android.view.View)) return true;
+            if (view.getVisibility() != android.view.View.VISIBLE) return false;
+            view = (android.view.View) parent;
+        }
     }
 
     /** Whether the Shorts side panel applies now: enabled, Shorts on screen, large portrait. */
@@ -960,6 +973,7 @@ public final class ManhatanSettings {
             params.width = panelWidth;
             changed = true;
         }
+        if (panelHeight > 0) panelHeightPx = panelHeight;
         if (params.height != panelHeight) {
             params.height = panelHeight;
             lastPanelHeight = String.valueOf(panelHeight);
@@ -970,6 +984,7 @@ public final class ManhatanSettings {
     }
 
     static volatile String lastPanelHeight = "-";
+    static volatile int panelHeightPx;
 
     /**
      * Space at the bottom of the panel's parent that the panel must leave free for the gesture
