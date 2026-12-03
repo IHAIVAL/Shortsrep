@@ -1,3 +1,9 @@
+## [1.13.11](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.10...v1.13.11) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep the Shorts side panel at full height when the app restores a half-open sheet ([e11c752](https://github.com/IHAIVAL/Shortsrep/commit/e11c752d529745980a2508bf7c9426dd40544844))
+
 ## [1.13.10](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.9...v1.13.10) (2026-12-03)
 
 ### 🐛 Bug Fixes
