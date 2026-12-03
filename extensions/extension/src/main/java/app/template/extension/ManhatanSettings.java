@@ -559,13 +559,16 @@ public final class ManhatanSettings {
                                 default: return "Manhatan " + combinerState.name;
                             }
                         }
-                        if (args != null && args.length == 2 && Boolean.FALSE.equals(args[0])
-                                && shortsSidePanelApplies()) {
-                            args = new Object[]{Boolean.TRUE, args[1]};
-                            combinerState.calls.incrementAndGet();
-                            combinerState.last = "false -> true";
-                        } else if (args != null && args.length > 0) {
-                            combinerState.last = String.valueOf(args[0]) + " (kept)";
+                        if (args != null && args.length == 2 && args[0] instanceof Boolean) {
+                            // The "landscape" input reports large screens as landscape (so it
+                            // changes when the device is folded or unfolded); here it is set
+                            // to the real orientation, or true for the Shorts side panel.
+                            boolean landscape = currentResources().getConfiguration().orientation
+                                    == Configuration.ORIENTATION_LANDSCAPE;
+                            boolean value = landscape || shortsSidePanelApplies();
+                            if (value != (Boolean) args[0]) combinerState.calls.incrementAndGet();
+                            combinerState.last = args[0] + " -> " + value;
+                            args = new Object[]{value, args[1]};
                         }
                         Object result = method.invoke(original, args);
                         combinerState.last += " => " + result;

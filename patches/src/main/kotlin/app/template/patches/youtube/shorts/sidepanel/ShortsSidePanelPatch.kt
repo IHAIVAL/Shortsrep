@@ -82,6 +82,13 @@ val shortsSidePanelPatch = patch(
             15,
             "wrapPanelContainerCombiner"
         )
+        // Its "landscape" input (`new X(10)`) reports large screens as landscape, so it changes
+        // (and the combiner runs again) when the device is folded or unfolded.
+        wrapConstructedInstance(
+            EngagementPanelContainerSetupFingerprint.method,
+            10,
+            "replacePanelLandscapeMapper"
+        )
 
         // 5. Engagement panel size: combines "landscape" with the panel content to pick the side
         //    size or the bottom size. The combiner (`new X(11)`) in the helper called by the
@@ -96,6 +103,8 @@ val shortsSidePanelPatch = patch(
                         method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
             }
             wrapConstructedInstance(helperMethod, 11, "wrapPanelSizeCombiner")
+            // Same for its "landscape" input (`new X(16)` in the side stream itself).
+            wrapConstructedInstance(fingerprint.method, 16, "replacePanelSizeLandscapeMapper")
         }
 
         // Shorts player view, to tell when a panel belongs to Shorts.
