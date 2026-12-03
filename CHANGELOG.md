@@ -1,3 +1,9 @@
+## [1.13.13](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.12...v1.13.13) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* use a camera icon that matches the other player buttons for regular videos ([0d1838d](https://github.com/IHAIVAL/Shortsrep/commit/0d1838df21aafef1ce5ffca72e39e92f422c3479))
+
 ## [1.13.12](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.11...v1.13.12) (2026-12-03)
 
 ### 🐛 Bug Fixes
