@@ -261,6 +261,7 @@ public final class ManhatanSettings {
                             }
                         }
                         Object value = args[0];
+                        recordSideOffset(value);
                         if (value instanceof Integer && sidePanelEnabled()) {
                             android.content.res.Resources resources = appResources();
                             Configuration configuration = resources.getConfiguration();
@@ -289,6 +290,34 @@ public final class ManhatanSettings {
             android.util.Log.e(TAG, "Could not replace the side size function", ex);
             return original;
         }
+    }
+
+    private static final StringBuilder sideOffsets = new StringBuilder();
+
+    private static synchronized void recordSideOffset(Object value) {
+        if (sideOffsets.length() > 300) sideOffsets.delete(0, sideOffsets.length() - 200);
+        sideOffsets.append(value).append(' ');
+    }
+
+    static final java.util.concurrent.atomic.AtomicInteger floatingCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastFloating = "-";
+
+    /**
+     * Injection point. Whether the engagement panel is drawn as a floating side panel, with all
+     * its corners rounded, as in landscape. In portrait the app only does that in landscape.
+     */
+    public static boolean overrideFloatingPanel(boolean original, int panelStyle) {
+        boolean result = original;
+        if (!original && panelStyle == 3 && sidePanelEnabled()) {
+            Configuration configuration = appResources().getConfiguration();
+            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                    && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
+                result = true;
+            }
+        }
+        floatingCalls.incrementAndGet();
+        lastFloating = original + " (style " + panelStyle + ") -> " + result;
+        return result;
     }
 
     /** Width of the 9:16 video at full height, leaving at least the minimum panel width. */
@@ -367,6 +396,8 @@ public final class ManhatanSettings {
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
                 + CONTAINER_MAPPER.report()
                 + SIZE_MAPPER.report()
+                + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
+                + "side offsets: " + sideOffsets + "\n"
                 + "panel layout width: calls=" + panelWidthCalls.get() + " last=" + lastPanelWidth + "\n"
                 + "side panel width function: " + sideWidthState + " calls=" + sideWidthCalls.get()
                 + " last=" + lastSideWidth + "\n"

@@ -170,3 +170,24 @@ internal object EngagementPanelLayoutFingerprint : Fingerprint(
         methodCall(definingClass = "Landroid/widget/RelativeLayout;", name = "setPaddingRelative")
     )
 )
+
+/**
+ * Applies the engagement panel corner style. Decides with `isFloating(context, width, style, max)`
+ * whether the panel is a floating side panel with all corners rounded.
+ *
+ * 21.30.216: Lajzo;->a(Ljava/lang/Object;)V, isFloating = Lajve;->e(Landroid/content/Context; I I I)Z
+ */
+internal object EngagementPanelCornerStyleFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/Rect;", name = "width"),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Landroid/content/Context;", "I", "I", "I"),
+            returnType = "Z"
+        ),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
+    )
+)

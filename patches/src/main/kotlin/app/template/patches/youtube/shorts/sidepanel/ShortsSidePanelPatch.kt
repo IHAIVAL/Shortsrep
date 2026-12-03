@@ -171,7 +171,25 @@ val shortsSidePanelPatch = patch(
             }
         }
 
-        // 8. Shorts layout landscape check. Replaced by the extension.
+        // 8. Engagement panel corner style: floating side panel (all corners rounded) in portrait
+        //    on large screens too. The panel style is the 3rd argument of the check.
+        EngagementPanelCornerStyleFingerprint.let { fingerprint ->
+            fingerprint.method.apply {
+                val checkIndex = fingerprint.instructionMatches[1].index
+                val styleRegister = getInstruction<FiveRegisterInstruction>(checkIndex).registerE
+                val moveResultIndex = fingerprint.instructionMatches[2].index
+                val resultRegister = getInstruction<OneRegisterInstruction>(moveResultIndex).registerA
+                addInstructions(
+                    moveResultIndex + 1,
+                    """
+                        invoke-static { v$resultRegister, v$styleRegister }, $EXTENSION_SETTINGS_CLASS->overrideFloatingPanel(ZI)Z
+                        move-result v$resultRegister
+                    """
+                )
+            }
+        }
+
+        // 9. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """
