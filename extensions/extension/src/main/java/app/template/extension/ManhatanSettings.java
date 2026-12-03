@@ -241,10 +241,10 @@ public final class ManhatanSettings {
     private static final int MIN_PORTRAIT_PANEL_DP = 240;
 
     /**
-     * Injection point. Replaces the function that turns the content width beside the side panel
-     * into the panel size. In portrait the app passes the full screen width, which leaves no room
-     * for the panel. On large screens in portrait the content gets the width of the 9:16 video at
-     * full height, so the video keeps its largest size, and the panel gets the rest.
+     * Injection point. Replaces the function that turns the side panel offset into the panel size.
+     * The offset is the panel translation (its width when closed, 0 when open), and the player
+     * is narrowed by the panel width minus it. In portrait the panel starts as wide as the screen,
+     * so the offset is limited to the panel width beside the 9:16 video.
      */
     public static Object replaceSideSizeMapper(Object original) {
         try {
@@ -267,14 +267,16 @@ public final class ManhatanSettings {
                             if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                                     && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
                                 android.util.DisplayMetrics metrics = resources.getDisplayMetrics();
-                                int width = (Integer) value;
-                                // The value is the width left for the content (the video),
-                                // the panel takes the rest of the screen.
-                                int contentWidth = portraitContentWidth(metrics, width);
-                                if (contentWidth > 0 && contentWidth < width) {
+                                // The value is the panel offset from its open position: the
+                                // panel width when closed, animated to 0 when it opens. Before
+                                // the panel is narrowed it is the full screen width.
+                                int offset = (Integer) value;
+                                int screenWidth = metrics.widthPixels;
+                                int panelWidth = screenWidth - portraitContentWidth(metrics, screenWidth);
+                                if (panelWidth > 0 && offset > panelWidth) {
                                     sideWidthCalls.incrementAndGet();
-                                    lastSideWidth = width + " -> " + contentWidth;
-                                    args = new Object[]{contentWidth};
+                                    lastSideWidth = offset + " -> " + panelWidth;
+                                    args = new Object[]{panelWidth};
                                 }
                             }
                         }
