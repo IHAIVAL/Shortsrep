@@ -378,36 +378,31 @@ public final class ManhatanSettings {
     private static int slideStart = -1;
     private static int lastMappedSlide = -1;
 
+    /** Last offset of an opening slide before it jumps to 0: where the app's slide ends. */
+    private static int slideNear = 648;
+    private static int previousOffset = -1;
+
     /**
-     * Maps one panel offset of a portrait slide. Offsets up to the panel width are used as they
-     * are. A larger offset starts a slide: when the panel was showing it is closing and the slide
-     * runs from its first offset up to the screen size, otherwise it is opening and runs from its
-     * first offset down to the panel width.
+     * Maps one panel offset of a portrait slide onto 0 (open) .. panel width (hidden). In portrait
+     * the app slides between the screen size (hidden) and a fixed offset near the panel width,
+     * then jumps to 0 (open); closing runs back up to the screen size. The panel width itself
+     * marks the hidden panel.
      */
     private static synchronized int mapPortraitSlide(int offset, int panelWidth, int slideEnd) {
         int mapped;
-        if (offset <= panelWidth || panelWidth <= 0) {
-            slideStart = -1;
-            mapped = offset;
+        if (offset <= 0) {
+            if (previousOffset > 0 && previousOffset < slideEnd && previousOffset != panelWidth) {
+                slideNear = previousOffset;
+            }
+            mapped = 0;
+        } else if (offset == panelWidth || offset >= slideEnd || slideEnd <= slideNear) {
+            mapped = panelWidth;
         } else {
-            if (slideStart < 0) {
-                slideStart = offset;
-                slideClosing = lastMappedSlide >= 0 && lastMappedSlide < panelWidth / 2;
-            }
-            float progress;
-            if (slideClosing) {
-                progress = slideEnd > slideStart
-                        ? (offset - slideStart) / (float) (slideEnd - slideStart)
-                        : 1f;
-            } else {
-                progress = slideStart > panelWidth
-                        ? (offset - panelWidth) / (float) (slideStart - panelWidth)
-                        : 1f;
-            }
+            float progress = (offset - slideNear) / (float) (slideEnd - slideNear);
             progress = Math.max(0f, Math.min(1f, progress));
             mapped = Math.round(panelWidth * progress);
         }
-        lastMappedSlide = mapped;
+        previousOffset = offset;
         return mapped;
     }
 
@@ -427,7 +422,6 @@ public final class ManhatanSettings {
         shortsPlayer = new java.lang.ref.WeakReference<>(player);
         shortsPlayerLayout = new java.lang.ref.WeakReference<>(layout);
         player.post(ManhatanSettings::applyPlayerTopMargin);
-        ShortsStatusBar.attach(player);
     }
 
     private static void applyPlayerTopMargin() {
@@ -440,10 +434,6 @@ public final class ManhatanSettings {
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "applyPlayerTopMargin failure", ex);
         }
-    }
-
-    static int statusBarHeightForShorts() {
-        return statusBarHeight();
     }
 
     /** Status bar height, from the window insets of the Shorts player when it is attached. */
@@ -605,17 +595,35 @@ public final class ManhatanSettings {
      */
     public static void mirrorPlayerMargin(android.view.View player, int margin) {
         try {
-            if (player == null || !portraitPanelOnLeft(player.getResources())) return;
+            if (player == null || !shortsSidePanelSideApplies(player.getResources())) return;
             if (!(player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+            boolean left = portraitPanelOnLeft(player.getResources());
+            int start = left ? margin : 0;
+            int end = left ? 0 : margin;
             android.view.ViewGroup.MarginLayoutParams params =
                     (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
-            if (params.getMarginStart() == margin && params.getMarginEnd() == 0) return;
+            if (params.getMarginStart() == start && params.getMarginEnd() == end) return;
             leftPlayerCalls.incrementAndGet();
-            params.setMarginStart(margin);
-            params.setMarginEnd(0);
+            params.setMarginStart(start);
+            params.setMarginEnd(end);
             player.setLayoutParams(params);
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "mirrorPlayerMargin failure", ex);
+        }
+    }
+
+    /** Asks the Shorts player layout to apply its side panel margin again (player and page). */
+    private static void reapplyPlayerMargins() {
+        try {
+            Object layout = shortsPlayerLayout.get();
+            if (layout == null) return;
+            java.lang.reflect.Field marginField = layout.getClass().getDeclaredField("o");
+            marginField.setAccessible(true);
+            java.lang.reflect.Method apply = layout.getClass().getDeclaredMethod("d", int.class);
+            apply.setAccessible(true);
+            apply.invoke(layout, marginField.getInt(layout));
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "reapplyPlayerMargins failure", ex);
         }
     }
 
@@ -737,15 +745,7 @@ public final class ManhatanSettings {
             if (params != null) applyPanelGravity(panel, params);
             panel.setTranslationX(0f);
 
-            android.view.View player = shortsPlayer.get();
-            if (player != null && player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
-                android.view.ViewGroup.MarginLayoutParams playerParams =
-                        (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
-                int margin = Math.max(playerParams.getMarginStart(), playerParams.getMarginEnd());
-                playerParams.setMarginStart(left ? margin : 0);
-                playerParams.setMarginEnd(left ? 0 : margin);
-                player.setLayoutParams(playerParams);
-            }
+            reapplyPlayerMargins();
             updateSideToggle(panel);
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "toggleSidePanelSide failure", ex);
@@ -844,7 +844,6 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + ShortsStatusBar.report()
                 + "shorts player on screen: " + isShortsActive() + " top margin: " + lastTopMargin + "\n"
                 + CONTAINER_COMBINER.report()
                 + SIZE_COMBINER.report()

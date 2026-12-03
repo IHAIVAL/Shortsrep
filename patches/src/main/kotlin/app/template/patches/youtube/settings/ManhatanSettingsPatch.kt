@@ -36,12 +36,6 @@ private val SCREEN = """
                 android:dependency="manhatan_shorts_side_panel"
                 android:defaultValue="true" />
             <SwitchPreference
-                android:key="manhatan_shorts_status_bar_tint"
-                android:title="Shorts 상단바 배경"
-                android:summaryOn="펼친 세로 화면에서 영상 위 상단바 영역을 반투명 회색으로 (라이트: 밝은 회색, 다크: 짙은 회색)"
-                android:summaryOff="검정"
-                android:defaultValue="true" />
-            <SwitchPreference
                 android:key="manhatan_screenshot_video"
                 android:title="일반 영상 스크린샷 버튼"
                 android:summaryOn="오버레이 버튼 열에 표시 (다음 영상부터 적용)"

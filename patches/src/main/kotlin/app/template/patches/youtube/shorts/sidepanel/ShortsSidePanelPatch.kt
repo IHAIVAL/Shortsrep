@@ -104,6 +104,43 @@ val shortsSidePanelPatch = patch(
             "invoke-static/range { p0 .. p1 }, $EXTENSION_SETTINGS_CLASS->setShortsPlayer(Ljava/lang/Object;Landroid/view/View;)V"
         )
 
+        //     The current page (overlay with the progress bar, title and buttons) gets the same
+        //     margin in its own setter (one object parameter); each margin spec applied there is
+        //     mirrored too, using the margin it was built with.
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+            method.parameterTypes.size == 1 && method.parameterTypes.first().toString().let {
+                it.startsWith("L") && !it.startsWith("Landroid/") && !it.startsWith("Ljava/")
+            } && method.returnType == "V" &&
+                    method.implementation?.instructions?.any { instruction ->
+                        instruction.opcode == Opcode.CONST_CLASS &&
+                                (instruction as ReferenceInstruction).reference.toString() ==
+                                "Landroid/widget/FrameLayout\$LayoutParams;"
+                    } == true
+        }.apply {
+            val instructions = implementation!!.instructions.toList()
+            // Margin specs: new X(margin, 0) directly followed by the static
+            // apply(View, spec, Class). The gravity spec is followed by its class constant.
+            val applyIndexes = instructions.indices.filter { index ->
+                val instruction = instructions[index]
+                instruction.opcode == Opcode.INVOKE_STATIC &&
+                        ((instruction as ReferenceInstruction).reference as MethodReference).parameterTypes
+                            .map { it.toString() }.let { it.size == 3 && it.first() == "Landroid/view/View;" } &&
+                        (instructions.getOrNull(index - 1) as? ReferenceInstruction)?.reference?.let { reference ->
+                            reference is MethodReference && reference.name == "<init>" &&
+                                    reference.parameterTypes.map { it.toString() } == listOf("I", "I")
+                        } == true
+            }
+            check(applyIndexes.isNotEmpty()) { "Shorts page margin not found" }
+            applyIndexes.asReversed().forEach { index ->
+                val view = getInstruction<FiveRegisterInstruction>(index).registerC
+                val margin = getInstruction<FiveRegisterInstruction>(index - 1).registerD
+                addInstructions(
+                    index + 1,
+                    "invoke-static { v$view, v$margin }, $EXTENSION_SETTINGS_CLASS->mirrorPlayerMargin(Landroid/view/View;I)V"
+                )
+            }
+        }
+
         // Shorts player top margin: kept below the status bar on large screens in portrait.
         // The setter applies the margin to the player and the current page (layout spec 4).
         ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
