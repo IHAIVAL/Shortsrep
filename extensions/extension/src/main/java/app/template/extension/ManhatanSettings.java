@@ -605,17 +605,25 @@ public final class ManhatanSettings {
         }
     }
 
-    /** Puts the panel at the start (left) of its parent: CoordinatorLayout gravity field. */
+    private static final int PANEL_GRAVITY_LEFT = android.view.Gravity.START | android.view.Gravity.TOP;
+    private static final int PANEL_GRAVITY_RIGHT = android.view.Gravity.END | android.view.Gravity.TOP;
+
+    /**
+     * Puts the panel on the left or the right of its parent (CoordinatorLayout gravity field).
+     * The app places it on the right; it is only changed back when it was moved to the left.
+     */
     private static void applyPanelGravity(android.view.View panel, android.view.ViewGroup.LayoutParams params) {
-        if (!portraitPanelOnLeft(panel.getResources())) return;
+        boolean left = portraitPanelOnLeft(panel.getResources());
         for (Class<?> type = params.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             try {
                 java.lang.reflect.Field gravity = type.getDeclaredField("c");
                 if (gravity.getType() != int.class) continue;
                 gravity.setAccessible(true);
-                int start = android.view.Gravity.START | android.view.Gravity.TOP;
-                if (gravity.getInt(params) != start) {
-                    gravity.setInt(params, start);
+                int current = gravity.getInt(params);
+                int target = left ? PANEL_GRAVITY_LEFT
+                        : (current == PANEL_GRAVITY_LEFT ? PANEL_GRAVITY_RIGHT : current);
+                if (current != target) {
+                    gravity.setInt(params, target);
                     panel.setLayoutParams(params);
                 }
                 return;
@@ -624,6 +632,104 @@ public final class ManhatanSettings {
                 android.util.Log.e(TAG, "applyPanelGravity failure", ex);
                 return;
             }
+        }
+    }
+
+    private static final String SIDE_TOGGLE_TAG = "manhatan_side_toggle";
+
+    /**
+     * Adds a button to the panel header, before the close button, that moves the Shorts side
+     * panel to the other side. Shown only while the Shorts side panel applies.
+     */
+    private static void updateSideToggle(android.view.View panel) {
+        if (!(panel instanceof android.view.ViewGroup)) return;
+        android.content.res.Resources resources = panel.getResources();
+        int closeId = resources.getIdentifier("close_button", "id", panel.getContext().getPackageName());
+        android.view.View close = closeId == 0 ? null : panel.findViewById(closeId);
+        if (close == null || !(close.getParent() instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup row = (android.view.ViewGroup) close.getParent();
+        android.view.View existing = row.findViewWithTag(SIDE_TOGGLE_TAG);
+        boolean show = shortsSidePanelApplies();
+        if (!show) {
+            if (existing != null && existing.getVisibility() != android.view.View.GONE) {
+                existing.setVisibility(android.view.View.GONE);
+            }
+            return;
+        }
+        android.widget.ImageView toggle;
+        if (existing instanceof android.widget.ImageView) {
+            toggle = (android.widget.ImageView) existing;
+        } else {
+            toggle = new android.widget.ImageView(panel.getContext());
+            toggle.setTag(SIDE_TOGGLE_TAG);
+            toggle.setContentDescription("댓글 좌우 전환");
+            android.view.ViewGroup.LayoutParams closeParams = close.getLayoutParams();
+            toggle.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                    closeParams.width, closeParams.height));
+            toggle.setPadding(close.getPaddingLeft(), close.getPaddingTop(),
+                    close.getPaddingRight(), close.getPaddingBottom());
+            toggle.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+            if (close instanceof android.widget.ImageView) {
+                toggle.setImageTintList(((android.widget.ImageView) close).getImageTintList());
+                toggle.setBackground(close.getBackground() == null ? null
+                        : close.getBackground().getConstantState() == null ? null
+                        : close.getBackground().getConstantState().newDrawable());
+            }
+            toggle.setOnClickListener(view -> toggleSidePanelSide(panel));
+            row.addView(toggle, row.indexOfChild(close));
+        }
+        boolean left = getBoolean(SHORTS_SIDE_PANEL_LEFT, true);
+        // The arrow points to where the panel moves.
+        String icon = left ? "yt_outline_arrow_right_black_24" : "yt_outline_arrow_left_black_24";
+        int iconId = resources.getIdentifier(icon, "drawable", panel.getContext().getPackageName());
+        Object current = toggle.getTag(android.R.id.icon);
+        if (iconId != 0 && !Integer.valueOf(iconId).equals(current)) {
+            toggle.setImageResource(iconId);
+            toggle.setTag(android.R.id.icon, iconId);
+            if (toggle.getImageTintList() == null && close instanceof android.widget.ImageView
+                    && ((android.widget.ImageView) close).getDrawable() != null) {
+                // Same color as the close icon when it is not tinted by a tint list.
+                toggle.setColorFilter(resolveIconColor(panel));
+            }
+        }
+        if (toggle.getVisibility() != android.view.View.VISIBLE) {
+            toggle.setVisibility(android.view.View.VISIBLE);
+        }
+    }
+
+    private static int resolveIconColor(android.view.View panel) {
+        int titleId = panel.getResources().getIdentifier("modern_title", "id", panel.getContext().getPackageName());
+        android.view.View title = titleId == 0 ? null : panel.findViewById(titleId);
+        if (title instanceof android.widget.TextView) {
+            return ((android.widget.TextView) title).getCurrentTextColor();
+        }
+        return 0xFF0F0F0F;
+    }
+
+    /** Moves the open Shorts side panel to the other side and saves the choice. */
+    private static void toggleSidePanelSide(android.view.View panel) {
+        try {
+            SharedPreferences prefs = getPreferences();
+            if (prefs == null) return;
+            boolean left = !prefs.getBoolean(SHORTS_SIDE_PANEL_LEFT, true);
+            prefs.edit().putBoolean(SHORTS_SIDE_PANEL_LEFT, left).apply();
+
+            android.view.ViewGroup.LayoutParams params = panel.getLayoutParams();
+            if (params != null) applyPanelGravity(panel, params);
+            panel.setTranslationX(0f);
+
+            android.view.View player = shortsPlayer.get();
+            if (player != null && player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+                android.view.ViewGroup.MarginLayoutParams playerParams =
+                        (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
+                int margin = Math.max(playerParams.getMarginStart(), playerParams.getMarginEnd());
+                playerParams.setMarginStart(left ? margin : 0);
+                playerParams.setMarginEnd(left ? 0 : margin);
+                player.setLayoutParams(playerParams);
+            }
+            updateSideToggle(panel);
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "toggleSidePanelSide failure", ex);
         }
     }
 
@@ -658,10 +764,14 @@ public final class ManhatanSettings {
     public static void enforceSidePanelWidth(android.view.View panel) {
         try {
             applySidePanelWidth(panel);
+            updateSideToggle(panel);
             if (sizedPanels.add(panel)) {
                 panel.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                  oldLeft, oldTop, oldRight, oldBottom) ->
-                        view.post(() -> applySidePanelWidth(view)));
+                        view.post(() -> {
+                            applySidePanelWidth(view);
+                            updateSideToggle(view);
+                        }));
             }
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "enforceSidePanelWidth failure", ex);
