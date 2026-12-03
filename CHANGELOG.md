@@ -1,3 +1,9 @@
+## [1.9.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.2...v1.9.3) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* give the Shorts video, not the comments panel, the 9:16 width in portrait ([0f2e893](https://github.com/IHAIVAL/Shortsrep/commit/0f2e893aa8ea2134f8c7548ad14e84c67c478c86))
+
 ## [1.9.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.1...v1.9.2) (2026-12-03)
 
 ### 🐛 Bug Fixes
