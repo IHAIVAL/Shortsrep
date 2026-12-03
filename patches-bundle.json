@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T09:10:11",
-  "description": "## [1.13.13](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.12...v1.13.13) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* use a camera icon that matches the other player buttons for regular videos ([0d1838d](https://github.com/IHAIVAL/Shortsrep/commit/0d1838df21aafef1ce5ffca72e39e92f422c3479))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.13/patches-1.13.13.mpp",
+  "created_at": "2026-12-03T09:26:44",
+  "description": "## [1.13.14](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.13...v1.13.14) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* use the bold Shorts camera icon without a label for the Shorts screenshot button ([7744c49](https://github.com/IHAIVAL/Shortsrep/commit/7744c49588071009379cd0ec58214f2d52252740))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.13.14/patches-1.13.14.mpp",
   "signature_download_url": "",
-  "version": "1.13.13"
+  "version": "1.13.14"
 }
