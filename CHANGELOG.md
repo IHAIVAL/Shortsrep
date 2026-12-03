@@ -1,3 +1,9 @@
+## [1.9.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.1...v1.9.2) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep the Shorts video at its largest size beside the portrait side panel ([8adefa1](https://github.com/IHAIVAL/Shortsrep/commit/8adefa1a93e4d0bb51e4ff962e5885f3bc8a6b54))
+
 ## [1.9.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.0...v1.9.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
