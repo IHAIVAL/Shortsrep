@@ -1,3 +1,9 @@
+## [1.13.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.12.0...v1.13.0) (2026-12-03)
+
+### ✨ New Features
+
+* replace the Shorts ambient glow with a translucent gray status bar background ([304949a](https://github.com/IHAIVAL/Shortsrep/commit/304949ac2986183032355a55a2a65b5b8281b64f))
+
 ## [1.12.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.11.0...v1.12.0) (2026-12-03)
 
 ### ✨ New Features
