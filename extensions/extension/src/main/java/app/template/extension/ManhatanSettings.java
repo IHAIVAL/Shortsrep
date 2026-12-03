@@ -931,6 +931,10 @@ public final class ManhatanSettings {
                             skippedPanelFrames++;
                             return false;
                         }
+                        if (panel.isShown() && pinSidePanelVertically(panel) && skippedPanelFrames < 2) {
+                            skippedPanelFrames++;
+                            return false;
+                        }
                     } catch (Throwable ex) {
                         android.util.Log.e(TAG, "panel pre-draw failure", ex);
                     }
@@ -948,6 +952,41 @@ public final class ManhatanSettings {
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "enforceSidePanelWidth failure", ex);
         }
+    }
+
+    static final java.util.Set<android.view.View> hiddenHandles =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    static final java.util.concurrent.atomic.AtomicInteger pinnedPanels = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * After returning from another app the app can restore the panel in its half-open bottom
+     * sheet state, moved down by a vertical translation, even while it is shown beside the video.
+     * The side panel always spans the full height, so that translation and the drag handle of
+     * the bottom sheet are removed.
+     */
+    private static boolean pinSidePanelVertically(android.view.View panel) {
+        int handleId = panel.getResources().getIdentifier(
+                "arrow_drag_handle", "id", panel.getContext().getPackageName());
+        android.view.View handle = handleId == 0 ? null : panel.findViewById(handleId);
+        if (!shortsSidePanelApplies()) {
+            // Give the bottom sheet its drag handle back on the cover screen.
+            if (handle != null && hiddenHandles.remove(handle)) {
+                handle.setVisibility(android.view.View.VISIBLE);
+            }
+            return false;
+        }
+        boolean changed = false;
+        if (panel.getTranslationY() != 0f) {
+            panel.setTranslationY(0f);
+            pinnedPanels.incrementAndGet();
+            changed = true;
+        }
+        if (handle != null && handle.getVisibility() != android.view.View.GONE) {
+            handle.setVisibility(android.view.View.GONE);
+            hiddenHandles.add(handle);
+            changed = true;
+        }
+        return changed;
     }
 
     private static boolean applySidePanelWidth(android.view.View panel) {
@@ -1061,7 +1100,7 @@ public final class ManhatanSettings {
                 + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
-                + "panel height: " + lastPanelHeight + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
+                + "panel height: " + lastPanelHeight + " pinned: " + pinnedPanels.get() + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
                 + " corner overrides: " + cornerCalls.get() + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
                 + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
