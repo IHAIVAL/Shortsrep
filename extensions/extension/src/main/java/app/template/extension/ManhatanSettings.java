@@ -427,6 +427,7 @@ public final class ManhatanSettings {
         shortsPlayer = new java.lang.ref.WeakReference<>(player);
         shortsPlayerLayout = new java.lang.ref.WeakReference<>(layout);
         player.post(ManhatanSettings::applyPlayerTopMargin);
+        AmbientMode.attach(player);
     }
 
     private static void applyPlayerTopMargin() {
@@ -547,12 +548,21 @@ public final class ManhatanSettings {
         }
     }
 
-    /** Whether the portrait side panel is placed on the left of the video. */
-    private static boolean portraitPanelOnLeft(android.content.res.Resources resources) {
-        if (!sidePanelEnabled() || !getBoolean(SHORTS_SIDE_PANEL_LEFT, true) || !isShortsActive()) return false;
+    /**
+     * Whether the Shorts panel opens at a side now: Shorts on screen, in landscape, or in
+     * portrait on a large screen with the side panel setting on.
+     */
+    private static boolean shortsSidePanelSideApplies(android.content.res.Resources resources) {
+        if (!sidePanelEnabled() || !isShortsActive()) return false;
         Configuration configuration = resources.getConfiguration();
-        return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-                && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+        return configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                || configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+    }
+
+    /** Whether the Shorts side panel is placed on the left of the video (portrait or landscape). */
+    private static boolean portraitPanelOnLeft(android.content.res.Resources resources) {
+        if (!getBoolean(SHORTS_SIDE_PANEL_LEFT, true)) return false;
+        return shortsSidePanelSideApplies(resources);
     }
 
     private static int engagementPanelId;
@@ -635,6 +645,11 @@ public final class ManhatanSettings {
         }
     }
 
+    private static void applyPanelGravityNow(android.view.View panel) {
+        android.view.ViewGroup.LayoutParams params = panel.getLayoutParams();
+        if (params != null && isShortsActive()) applyPanelGravity(panel, params);
+    }
+
     private static final String SIDE_TOGGLE_TAG = "manhatan_side_toggle";
 
     /**
@@ -649,7 +664,7 @@ public final class ManhatanSettings {
         if (close == null || !(close.getParent() instanceof android.view.ViewGroup)) return;
         android.view.ViewGroup row = (android.view.ViewGroup) close.getParent();
         android.view.View existing = row.findViewWithTag(SIDE_TOGGLE_TAG);
-        boolean show = shortsSidePanelApplies();
+        boolean show = shortsSidePanelSideApplies(resources);
         if (!show) {
             if (existing != null && existing.getVisibility() != android.view.View.GONE) {
                 existing.setVisibility(android.view.View.GONE);
@@ -764,12 +779,14 @@ public final class ManhatanSettings {
     public static void enforceSidePanelWidth(android.view.View panel) {
         try {
             applySidePanelWidth(panel);
+            applyPanelGravityNow(panel);
             updateSideToggle(panel);
             if (sizedPanels.add(panel)) {
                 panel.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                  oldLeft, oldTop, oldRight, oldBottom) ->
                         view.post(() -> {
                             applySidePanelWidth(view);
+                            applyPanelGravityNow(view);
                             updateSideToggle(view);
                         }));
             }
@@ -823,6 +840,7 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
+                + AmbientMode.report()
                 + "shorts player on screen: " + isShortsActive() + " top margin: " + lastTopMargin + "\n"
                 + CONTAINER_COMBINER.report()
                 + SIZE_COMBINER.report()

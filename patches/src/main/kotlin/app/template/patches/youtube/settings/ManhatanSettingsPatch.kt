@@ -30,10 +30,16 @@ private val SCREEN = """
                 android:defaultValue="true" />
             <SwitchPreference
                 android:key="manhatan_shorts_side_panel_left"
-                android:title="세로 사이드 패널 왼쪽에 표시"
-                android:summaryOn="펼친 세로 화면에서 패널이 왼쪽, 영상이 오른쪽"
+                android:title="Shorts 사이드 패널 왼쪽에 표시"
+                android:summaryOn="패널이 왼쪽, 영상이 오른쪽 (댓글창 위 화살표 버튼으로도 전환)"
                 android:summaryOff="패널이 오른쪽 (가로 화면과 같음)"
                 android:dependency="manhatan_shorts_side_panel"
+                android:defaultValue="true" />
+            <SwitchPreference
+                android:key="manhatan_shorts_ambient"
+                android:title="Shorts 앰비언트 효과"
+                android:summaryOn="영상 주변(상단바, 좌우 빈 공간)을 영상 색으로 은은하게 채움. 배터리를 조금 더 씀"
+                android:summaryOff="빈 공간은 검정"
                 android:defaultValue="true" />
             <SwitchPreference
                 android:key="manhatan_screenshot_video"
