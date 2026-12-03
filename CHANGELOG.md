@@ -1,3 +1,9 @@
+## [1.9.6](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.5...v1.9.6) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* round all corners of the Shorts comments side panel in portrait ([32e0488](https://github.com/IHAIVAL/Shortsrep/commit/32e0488c767a2713bd79e2377347d97b08c0106b))
+
 ## [1.9.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.4...v1.9.5) (2026-12-03)
 
 ### 🐛 Bug Fixes
