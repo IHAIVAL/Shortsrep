@@ -921,7 +921,6 @@ public final class ManhatanSettings {
             applySidePanelWidth(panel);
             applyPanelGravityNow(panel);
             updateSideToggle(panel);
-            installVideoSwipe(panel);
             if (sizedPanels.add(panel)) {
                 // Right after unfolding, the first frame of the panel can still be laid out at the
                 // cover screen's full width. Fix the size before that frame is drawn.
@@ -988,81 +987,6 @@ public final class ManhatanSettings {
             changed = true;
         }
         return changed;
-    }
-
-    static final java.util.Set<android.view.View> swipeWrappers =
-            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
-    static final java.util.concurrent.atomic.AtomicInteger forwardedGestures = new java.util.concurrent.atomic.AtomicInteger();
-    static volatile String wrapperTouch = "-";
-    private static boolean forwardingTouch;
-    private static java.lang.ref.WeakReference<android.view.View> touchTarget = new java.lang.ref.WeakReference<>(null);
-
-    /**
-     * The panel's full screen parent lies over the Shorts video. With the side panel open, a
-     * touch on the video beside the panel is passed on to the Shorts pager, so the video can be
-     * tapped and swiped to the next Short while the comments stay open.
-     */
-    private static void installVideoSwipe(android.view.View panel) {
-        if (!(panel.getParent() instanceof android.view.ViewGroup)) return;
-        android.view.View wrapper = (android.view.View) panel.getParent();
-        if (!swipeWrappers.add(wrapper)) return;
-        wrapper.setOnTouchListener((view, event) -> {
-            try {
-                return forwardVideoTouch(view, panel, event);
-            } catch (Throwable ex) {
-                android.util.Log.e(TAG, "forwardVideoTouch failure", ex);
-                return false;
-            }
-        });
-    }
-
-    private static boolean forwardVideoTouch(android.view.View wrapper, android.view.View panel,
-                                             android.view.MotionEvent event) {
-        int action = event.getActionMasked();
-        if (action == android.view.MotionEvent.ACTION_DOWN) {
-            forwardingTouch = false;
-            if (!shortsSidePanelApplies() || !panel.isShown()) return false;
-            android.graphics.Rect panelRect = new android.graphics.Rect();
-            panel.getGlobalVisibleRect(panelRect);
-            if (panelRect.contains((int) event.getRawX(), (int) event.getRawY())) return false;
-            int id = wrapper.getResources().getIdentifier(
-                    "reel_recycler", "id", wrapper.getContext().getPackageName());
-            android.view.View pager = id == 0 ? null : findShownById(wrapper.getRootView(), id);
-            if (pager == null) return false;
-            touchTarget = new java.lang.ref.WeakReference<>(pager);
-            forwardingTouch = true;
-            forwardedGestures.incrementAndGet();
-        }
-        if (!forwardingTouch) return false;
-        android.view.View pager = touchTarget.get();
-        if (pager == null) return false;
-        int[] from = new int[2];
-        int[] to = new int[2];
-        wrapper.getLocationOnScreen(from);
-        pager.getLocationOnScreen(to);
-        android.view.MotionEvent copy = android.view.MotionEvent.obtain(event);
-        copy.offsetLocation(from[0] - to[0], from[1] - to[1]);
-        boolean handled = pager.dispatchTouchEvent(copy);
-        copy.recycle();
-        wrapperTouch = "action " + action + " handled " + handled;
-        if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
-            forwardingTouch = false;
-        }
-        return true;
-    }
-
-    private static String pagerReport() {
-        try {
-            android.view.View player = shortsPlayer.get();
-            if (player == null) return "-";
-            int id = player.getResources().getIdentifier("reel_recycler", "id", player.getContext().getPackageName());
-            android.view.View pager = id == 0 ? null : findShownById(player.getRootView(), id);
-            if (!(pager instanceof android.view.ViewGroup)) return "not found";
-            return "canScrollDown=" + pager.canScrollVertically(1) + " canScrollUp=" + pager.canScrollVertically(-1)
-                    + " enabled=" + pager.isEnabled();
-        } catch (Throwable ex) {
-            return ex.toString();
-        }
     }
 
     private static boolean applySidePanelWidth(android.view.View panel) {
@@ -1178,8 +1102,6 @@ public final class ManhatanSettings {
                 + "side offsets: " + sideOffsets + "\n"
                 + "panel height: " + lastPanelHeight + " pinned: " + pinnedPanels.get() + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
                 + " corner overrides: " + cornerCalls.get() + "\n"
-                + "video swipe: gestures=" + forwardedGestures.get() + " last=" + wrapperTouch
-                + " pager " + pagerReport() + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
                 + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
                 + "panel animation config: " + animationConfigState + " calls=" + animationConfigCalls.get() + "\n"
