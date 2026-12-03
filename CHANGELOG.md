@@ -1,3 +1,9 @@
+## [1.9.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.0...v1.9.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* give the Shorts comments panel the side size in portrait on large screens ([b23e7c8](https://github.com/IHAIVAL/Shortsrep/commit/b23e7c8a42ff9a01f83deed759eb1f681b2ecd44))
+
 ## [1.9.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.8.0...v1.9.0) (2026-12-03)
 
 ### ✨ New Features
