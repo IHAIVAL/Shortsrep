@@ -1,3 +1,9 @@
+## [1.9.9](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.8...v1.9.9) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* map the portrait side panel slide onto the narrowed panel width ([8ee2b67](https://github.com/IHAIVAL/Shortsrep/commit/8ee2b6703df9c100bff99032466cadfc5b6c677b))
+
 ## [1.9.8](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.7...v1.9.8) (2026-12-03)
 
 ### 🐛 Bug Fixes
