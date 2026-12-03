@@ -91,3 +91,20 @@ internal object ShortsPlayerPanelLayoutFingerprint : Fingerprint(
         "L"
     )
 )
+
+/**
+ * Engagement panel container setup. Maps the configuration stream with a function that returns
+ * orientation == landscape, and places the panel beside the content when it is true.
+ *
+ * 21.30.216: Lajwk;->e(Lafqz; Lbsny;)V, the function is Lafmv;(10)
+ */
+internal object EngagementPanelContainerSetupFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;",
+            name = "X"
+        ),
+        literal(45400535L)
+    )
+)

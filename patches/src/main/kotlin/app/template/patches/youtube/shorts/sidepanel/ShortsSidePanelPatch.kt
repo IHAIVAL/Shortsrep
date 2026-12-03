@@ -7,7 +7,11 @@ import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 @Suppress("unused")
 val shortsSidePanelPatch = patch(
@@ -67,7 +71,34 @@ val shortsSidePanelPatch = patch(
             )
         }
 
-        // 4. Shorts layout landscape check. Replaced by the extension.
+        // 4. Engagement panel container: the "landscape" function that decides whether the panel
+        //    is placed beside the content. It is created as `new X(10)`, where X(int) is a
+        //    switch-based function class; the instance is replaced right after its constructor.
+        EngagementPanelContainerSetupFingerprint.method.apply {
+            val instructions = implementation!!.instructions.toList()
+            val constructorIndex = instructions.indices.first { index ->
+                val instruction = instructions[index]
+                if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) return@first false
+                val literal = instructions.getOrNull(index - 1) as? NarrowLiteralInstruction
+                literal?.narrowLiteral == 10
+            }
+            val constructor = instructions[constructorIndex] as FiveRegisterInstruction
+            val functionType = ((instructions[constructorIndex + 1] as ReferenceInstruction)
+                .reference as MethodReference).parameterTypes.first()
+            val register = constructor.registerC
+            addInstructions(
+                constructorIndex + 1,
+                """
+                    invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->replacePanelLandscapeMapper(Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$register
+                    check-cast v$register, $functionType
+                """
+            )
+        }
+
+        // 5. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

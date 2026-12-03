@@ -32,6 +32,9 @@ public final class ManhatanSettings {
     static final java.util.concurrent.atomic.AtomicInteger shortsSideFlagCalls = new java.util.concurrent.atomic.AtomicInteger();
     static volatile String lastShortsSideFlag = "-";
     static volatile String shortsSideStreamState = "not wrapped";
+    static volatile String panelLandscapeMapperState = "not replaced";
+    static final java.util.concurrent.atomic.AtomicInteger panelLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastPanelLandscape = "-";
 
     private static final int LARGE_SCREEN_DP = 600;
 
@@ -141,6 +144,47 @@ public final class ManhatanSettings {
         }
     }
 
+    /**
+     * Injection point. Replaces the function that maps the configuration to "landscape" for the
+     * engagement panel container. The container places the panel beside the content when it is
+     * true, and at the bottom otherwise. Large screens map to true in portrait too.
+     */
+    public static Object replacePanelLandscapeMapper(Object original) {
+        try {
+            Class<?> functionInterface = Class.forName("bspv");
+            Object replacement = java.lang.reflect.Proxy.newProxyInstance(
+                    functionInterface.getClassLoader(),
+                    new Class<?>[]{functionInterface},
+                    (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            switch (method.getName()) {
+                                case "equals": return proxy == args[0];
+                                case "hashCode": return System.identityHashCode(proxy);
+                                default: return "ManhatanPanelLandscape";
+                            }
+                        }
+                        Object value = args[0];
+                        if (!(value instanceof Configuration)) {
+                            // Unexpected input: keep the original behavior.
+                            return method.invoke(original, args);
+                        }
+                        Configuration configuration = (Configuration) value;
+                        boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
+                        boolean result = landscape || (sidePanelEnabled()
+                                && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP);
+                        panelLandscapeCalls.incrementAndGet();
+                        lastPanelLandscape = landscape + " -> " + result;
+                        return result;
+                    });
+            panelLandscapeMapperState = "replaced";
+            return replacement;
+        } catch (Throwable ex) {
+            panelLandscapeMapperState = "replace failed: " + ex;
+            android.util.Log.e(TAG, "Could not replace the panel landscape function", ex);
+            return original;
+        }
+    }
+
     private static Object overrideShortsSideFlag(Object value) {
         boolean original = value instanceof Boolean && (Boolean) value;
         boolean result = original || (sidePanelEnabled() && isLargeScreen());
@@ -170,6 +214,8 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
+                + "panel landscape function: " + panelLandscapeMapperState
+                + " calls=" + panelLandscapeCalls.get() + " last=" + lastPanelLandscape + "\n"
                 + "shorts side panel stream: " + shortsSideStreamState
                 + " flag calls=" + shortsSideFlagCalls.get() + " last=" + lastShortsSideFlag + "\n";
     }
