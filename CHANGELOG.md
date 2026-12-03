@@ -1,3 +1,9 @@
+## [1.10.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.10.0...v1.10.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep regular panels (posts, videos) unchanged in portrait ([c5cd9cf](https://github.com/IHAIVAL/Shortsrep/commit/c5cd9cff610fc2143eb798a6231e4fc152c7adc0))
+
 ## [1.10.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.10...v1.10.0) (2026-12-03)
 
 ### ✨ New Features
