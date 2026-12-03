@@ -567,7 +567,9 @@ public final class ManhatanSettings {
                         } else if (args != null && args.length > 0) {
                             combinerState.last = String.valueOf(args[0]) + " (kept)";
                         }
-                        return method.invoke(original, args);
+                        Object result = method.invoke(original, args);
+                        combinerState.last += " => " + result;
+                        return result;
                     });
             combinerState.state = "wrapped";
             return replacement;
@@ -632,7 +634,14 @@ public final class ManhatanSettings {
      */
     public static void mirrorPlayerMargin(android.view.View player, int margin) {
         try {
-            if (player == null || !shortsSidePanelSideApplies(player.getResources())) return;
+            if (player == null) return;
+            if (!shortsSidePanelSideApplies(player.getResources())) {
+                // Cover screen or no side panel: the seek bar spans the screen again.
+                if (!"0/0".equals(lastTimeBarMargin) && !"-".equals(lastTimeBarMargin)) {
+                    applyTimeBarMargin(player, 0, 0);
+                }
+                return;
+            }
             if (!(player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
             boolean left = portraitPanelOnLeft(player.getResources());
             int start = left ? margin : 0;
@@ -743,6 +752,7 @@ public final class ManhatanSettings {
     }
 
     private static final String SIDE_TOGGLE_TAG = "manhatan_side_toggle";
+    private static final java.util.Map<android.view.View, Integer> toggleIcons = new java.util.WeakHashMap<>();
 
     /**
      * Adds a button to the panel header, before the close button, that moves the Shorts side
@@ -793,10 +803,10 @@ public final class ManhatanSettings {
         // The arrow points to where the panel moves.
         String icon = left ? "yt_outline_arrow_right_black_24" : "yt_outline_arrow_left_black_24";
         int iconId = resources.getIdentifier(icon, "drawable", panel.getContext().getPackageName());
-        Object current = toggle.getTag(android.R.id.icon);
+        Object current = toggleIcons.get(toggle);
         if (iconId != 0 && !Integer.valueOf(iconId).equals(current)) {
             toggle.setImageResource(iconId);
-            toggle.setTag(android.R.id.icon, iconId);
+            toggleIcons.put(toggle, iconId);
             if (toggle.getImageTintList() == null && close instanceof android.widget.ImageView
                     && ((android.widget.ImageView) close).getDrawable() != null) {
                 // Same color as the close icon when it is not tinted by a tint list.
