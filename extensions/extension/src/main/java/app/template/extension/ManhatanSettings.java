@@ -422,6 +422,32 @@ public final class ManhatanSettings {
         shortsPlayer = new java.lang.ref.WeakReference<>(player);
         shortsPlayerLayout = new java.lang.ref.WeakReference<>(layout);
         player.post(ManhatanSettings::applyPlayerTopMargin);
+        if (topMarginWatched.add(player)) {
+            // The app resets the top margin when no panel is open; keep the video below the
+            // status bar whenever the player is laid out.
+            player.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                              oldLeft, oldTop, oldRight, oldBottom) ->
+                    view.post(() -> keepPlayerBelowStatusBar(view)));
+        }
+    }
+
+    private static final java.util.Set<android.view.View> topMarginWatched =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    private static void keepPlayerBelowStatusBar(android.view.View player) {
+        try {
+            if (!keepShortsBelowStatusBar() || !player.isShown()) return;
+            if (!(player.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+            android.view.ViewGroup.MarginLayoutParams params =
+                    (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
+            int top = statusBarHeight();
+            if (top <= 0 || params.topMargin >= top) return;
+            params.topMargin = top;
+            player.setLayoutParams(params);
+            lastTopMargin = "layout -> " + top;
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "keepPlayerBelowStatusBar failure", ex);
+        }
     }
 
     private static void applyPlayerTopMargin() {
