@@ -120,7 +120,35 @@ val shortsSidePanelPatch = patch(
             }
         }
 
-        // 6. Shorts layout landscape check. Replaced by the extension.
+        // 6. Engagement panel side size: the function that makes size(width, 0) from the side
+        //    width. Created as `new F(19)` with the id in a register set at the method start.
+        EngagementPanelSizeSelectFingerprint.let { fingerprint ->
+            fingerprint.method.apply {
+                val instructions = implementation!!.instructions.toList()
+                val idRegister = getInstruction<OneRegisterInstruction>(fingerprint.instructionMatches[1].index).registerA
+                val constructorIndex = instructions.indices.first { index ->
+                    val instruction = instructions[index]
+                    if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+                    val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                    reference.name == "<init>" &&
+                            reference.parameterTypes.map { it.toString() } == listOf("I") &&
+                            (instruction as FiveRegisterInstruction).registerD == idRegister
+                }
+                val register = getInstruction<FiveRegisterInstruction>(constructorIndex).registerC
+                val functionType = (getInstruction<ReferenceInstruction>(constructorIndex + 1)
+                    .reference as MethodReference).parameterTypes.first()
+                addInstructions(
+                    constructorIndex + 1,
+                    """
+                        invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->replaceSideSizeMapper(Ljava/lang/Object;)Ljava/lang/Object;
+                        move-result-object v$register
+                        check-cast v$register, $functionType
+                    """
+                )
+            }
+        }
+
+        // 7. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

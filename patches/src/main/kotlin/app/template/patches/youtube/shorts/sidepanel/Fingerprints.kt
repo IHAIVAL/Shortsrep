@@ -136,3 +136,21 @@ internal object EngagementPanelSideStreamFingerprint : Fingerprint(
         opcode(Opcode.RETURN_OBJECT, MatchAfterImmediately())
     )
 )
+
+/**
+ * Switch-based function class that, among others, picks the engagement panel side size or bottom
+ * size: `isSide ? sideWidth.map(new F(19)) : bottomHeight.map(new F(20))`, where F(19) makes
+ * size(width, 0).
+ *
+ * 21.30.216: Lsfa;->a(Ljava/lang/Object;)Ljava/lang/Object;, F = Lafmv;
+ */
+internal object EngagementPanelSizeSelectFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        literal(45418217L),
+        literal(19L),
+        literal(20L)
+    )
+)

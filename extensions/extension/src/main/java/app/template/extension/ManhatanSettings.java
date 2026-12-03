@@ -221,6 +221,74 @@ public final class ManhatanSettings {
         return value instanceof Boolean || value == null ? Boolean.valueOf(result) : value;
     }
 
+    private static android.content.res.Resources appResources() {
+        try {
+            Object context = Class.forName("app.morphe.extension.shared.Utils")
+                    .getMethod("getContext").invoke(null);
+            if (context instanceof android.content.Context) {
+                return ((android.content.Context) context).getResources();
+            }
+        } catch (Throwable ignored) {
+        }
+        return android.content.res.Resources.getSystem();
+    }
+
+    static final java.util.concurrent.atomic.AtomicInteger sideWidthCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String sideWidthState = "not replaced";
+    static volatile String lastSideWidth = "-";
+
+    /** Smallest width of the side panel in portrait, so comments stay readable. */
+    private static final int MIN_PORTRAIT_PANEL_DP = 240;
+
+    /**
+     * Injection point. Replaces the function that turns the side panel width into the panel size.
+     * In landscape the app computes a partial width; in portrait it would use the full width and
+     * hide the video. In portrait on large screens the panel gets the space the 9:16 video does
+     * not need at full height, so the video keeps its largest size.
+     */
+    public static Object replaceSideSizeMapper(Object original) {
+        try {
+            Class<?> functionInterface = Class.forName("bspv");
+            Object replacement = java.lang.reflect.Proxy.newProxyInstance(
+                    functionInterface.getClassLoader(),
+                    new Class<?>[]{functionInterface},
+                    (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            switch (method.getName()) {
+                                case "equals": return proxy == args[0];
+                                case "hashCode": return System.identityHashCode(proxy);
+                                default: return "ManhatanSideSize";
+                            }
+                        }
+                        Object value = args[0];
+                        if (value instanceof Integer && sidePanelEnabled()) {
+                            android.content.res.Resources resources = appResources();
+                            Configuration configuration = resources.getConfiguration();
+                            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                                    && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
+                                android.util.DisplayMetrics metrics = resources.getDisplayMetrics();
+                                int width = (Integer) value;
+                                int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
+                                int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
+                                int panelWidth = Math.max(width - videoWidth, minimum);
+                                if (panelWidth < width) {
+                                    sideWidthCalls.incrementAndGet();
+                                    lastSideWidth = width + " -> " + panelWidth;
+                                    args = new Object[]{panelWidth};
+                                }
+                            }
+                        }
+                        return method.invoke(original, args);
+                    });
+            sideWidthState = "replaced";
+            return replacement;
+        } catch (Throwable ex) {
+            sideWidthState = "replace failed: " + ex;
+            android.util.Log.e(TAG, "Could not replace the side size function", ex);
+            return original;
+        }
+    }
+
     private static boolean isLargeScreen() {
         Configuration configuration = null;
         try {
@@ -244,6 +312,8 @@ public final class ManhatanSettings {
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
                 + CONTAINER_MAPPER.report()
                 + SIZE_MAPPER.report()
+                + "side panel width function: " + sideWidthState + " calls=" + sideWidthCalls.get()
+                + " last=" + lastSideWidth + "\n"
                 + "shorts side panel stream: " + shortsSideStreamState
                 + " flag calls=" + shortsSideFlagCalls.get() + " last=" + lastShortsSideFlag + "\n";
     }
