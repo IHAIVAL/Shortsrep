@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.7.0...v1.8.0) (2026-12-03)
+
+### ✨ New Features
+
+* Shorts side panel via the Shorts player panel stream ([2d9d8ed](https://github.com/IHAIVAL/Shortsrep/commit/2d9d8edaadb6303de03a9fdc26fe413c30616ddc))
+
 ## [1.7.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.6.0...v1.7.0) (2026-12-02)
 
 ### ✨ New Features
