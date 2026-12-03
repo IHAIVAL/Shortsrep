@@ -1,3 +1,9 @@
+## [1.13.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.3...v1.13.4) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep the portrait Shorts video below the status bar while no panel is open ([113f370](https://github.com/IHAIVAL/Shortsrep/commit/113f3709c7b228f2a71ddb2a356c1cdfb06e138a))
+
 ## [1.13.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.2...v1.13.3) (2026-12-03)
 
 ### 🐛 Bug Fixes
