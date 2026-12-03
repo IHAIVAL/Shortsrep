@@ -1,3 +1,9 @@
+## [1.14.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.14...v1.14.0) (2026-12-03)
+
+### ✨ New Features
+
+* swipe to the next Short with the side panel open ([8182260](https://github.com/IHAIVAL/Shortsrep/commit/8182260dd425ba756436ae1431338c76680227c8))
+
 ## [1.13.14](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.13...v1.13.14) (2026-12-03)
 
 ### 🐛 Bug Fixes
