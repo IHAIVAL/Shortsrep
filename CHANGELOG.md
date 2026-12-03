@@ -1,3 +1,9 @@
+## [1.13.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.4...v1.13.5) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* keep the regular comments sheet on the cover screen after unfolding ([10bb3bf](https://github.com/IHAIVAL/Shortsrep/commit/10bb3bf423dd46aa925380047e1f731ef08875f8))
+
 ## [1.13.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.3...v1.13.4) (2026-12-03)
 
 ### 🐛 Bug Fixes
