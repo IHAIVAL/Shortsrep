@@ -1,3 +1,9 @@
+## [1.9.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.8.0...v1.9.0) (2026-12-03)
+
+### ✨ New Features
+
+* place the Shorts comments panel beside the video in portrait on large screens ([caa3bab](https://github.com/IHAIVAL/Shortsrep/commit/caa3babe6c791734ef1970acbcbc5e33cfd7be72))
+
 ## [1.8.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.7.0...v1.8.0) (2026-12-03)
 
 ### ✨ New Features
