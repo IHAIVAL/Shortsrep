@@ -29,8 +29,9 @@ public final class ManhatanSettings {
     static volatile String lastSidePanelLandscape = "-";
     static volatile String lastPanelOrientation = "-";
     static volatile String lastShortsLandscape = "-";
-    static final java.util.concurrent.atomic.AtomicInteger rectLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
-    static volatile String lastRectLandscape = "-";
+    static final java.util.concurrent.atomic.AtomicInteger shortsSideFlagCalls = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastShortsSideFlag = "-";
+    static volatile String shortsSideStreamState = "not wrapped";
 
     private static final int LARGE_SCREEN_DP = 600;
 
@@ -105,15 +106,47 @@ public final class ManhatanSettings {
     }
 
     /**
-     * Injection point. The engagement panel layout decides between the portrait watch panel and
-     * the side panel over the player with the shape of the layout (width >= height), not with
-     * the orientation. Large screens report landscape, so the side panel is used in portrait too.
+     * Injection point. Wraps the stream that tells the Shorts player whether engagement panels
+     * open beside the player (true) or below it (false). The player shrinks its width by the
+     * panel width when true. Large screens report true in portrait too.
+     * <p>
+     * The stream classes are obfuscated, so the map operator and its function interface are
+     * looked up by name and implemented with a proxy.
      */
-    public static boolean overrideRectLandscape(boolean isLandscape) {
-        boolean result = isLandscape || (sidePanelEnabled() && isLargeScreen());
-        rectLandscapeCalls.incrementAndGet();
-        lastRectLandscape = isLandscape + " -> " + result;
-        return result;
+    public static Object wrapShortsSidePanelStream(Object stream) {
+        if (stream == null) return null;
+        try {
+            Class<?> functionInterface = Class.forName("bspv");
+            java.lang.reflect.Method map = Class.forName("bsnn").getMethod("T", functionInterface);
+            Object function = java.lang.reflect.Proxy.newProxyInstance(
+                    functionInterface.getClassLoader(),
+                    new Class<?>[]{functionInterface},
+                    (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            switch (method.getName()) {
+                                case "equals": return proxy == args[0];
+                                case "hashCode": return System.identityHashCode(proxy);
+                                default: return "ManhatanShortsSidePanel";
+                            }
+                        }
+                        return overrideShortsSideFlag(args[0]);
+                    });
+            Object wrapped = map.invoke(stream, function);
+            shortsSideStreamState = "wrapped";
+            return wrapped;
+        } catch (Throwable ex) {
+            shortsSideStreamState = "wrap failed: " + ex;
+            android.util.Log.e(TAG, "Could not wrap the Shorts side panel stream", ex);
+            return stream;
+        }
+    }
+
+    private static Object overrideShortsSideFlag(Object value) {
+        boolean original = value instanceof Boolean && (Boolean) value;
+        boolean result = original || (sidePanelEnabled() && isLargeScreen());
+        shortsSideFlagCalls.incrementAndGet();
+        lastShortsSideFlag = value + " -> " + result;
+        return value instanceof Boolean || value == null ? Boolean.valueOf(result) : value;
     }
 
     private static boolean isLargeScreen() {
@@ -137,6 +170,7 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + "overrideRectLandscape: calls=" + rectLandscapeCalls.get() + " last=" + lastRectLandscape + "\n";
+                + "shorts side panel stream: " + shortsSideStreamState
+                + " flag calls=" + shortsSideFlagCalls.get() + " last=" + lastShortsSideFlag + "\n";
     }
 }

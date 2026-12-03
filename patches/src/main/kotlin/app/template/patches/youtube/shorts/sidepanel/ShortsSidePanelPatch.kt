@@ -49,15 +49,20 @@ val shortsSidePanelPatch = patch(
             """
         )
 
-        // 3. Engagement panel layout shape: width >= height counts as landscape.
-        //    The result is in v0 when the first iget-object reads the field it is stored in.
-        EngagementPanelLayoutShapeFingerprint.method.apply {
-            val storeIndex = implementation!!.instructions.indexOfFirst { it.opcode == Opcode.IGET_OBJECT }
+        // 3. Shorts player: stream of "panels open beside the player". The getter only reads
+        //    a field of a field and returns it: iget-object, iget-object, return-object.
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+            method.parameters.isEmpty() && method.implementation?.instructions?.map { it.opcode } ==
+                    listOf(Opcode.IGET_OBJECT, Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT)
+        }.apply {
+            val returnIndex = implementation!!.instructions.indexOfFirst { it.opcode == Opcode.RETURN_OBJECT }
+            val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
             addInstructions(
-                storeIndex,
+                returnIndex,
                 """
-                    invoke-static { v0 }, $EXTENSION_SETTINGS_CLASS->overrideRectLandscape(Z)Z
-                    move-result v0
+                    invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->wrapShortsSidePanelStream(Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$register
+                    check-cast v$register, $returnType
                 """
             )
         }

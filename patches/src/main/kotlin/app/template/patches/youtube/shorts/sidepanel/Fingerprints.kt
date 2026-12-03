@@ -77,19 +77,17 @@ internal object ShortsIsLandscapeFingerprint : Fingerprint(
 )
 
 /**
- * Engagement panel layout state. Decides "landscape" with the shape of the layout rect
- * (width >= height), and the panel controller uses it to choose between the portrait watch
- * panel (bottom sheet) and the panel beside the player.
+ * Shorts player layout around engagement panels. Its class also holds the method that returns
+ * the stream telling whether panels open beside the player (true) or below it (false).
  *
- * 21.30.216: Lrfz;->ku(Lrkp;)V
+ * 21.30.216: Lashm;->k(ReelPlayerView, ReelRecyclerView, Lnrh;)V  (stream getter: Lashm;->b()Lbsnn;)
  */
-internal object EngagementPanelLayoutShapeFingerprint : Fingerprint(
+internal object ShortsPlayerPanelLayoutFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
-    filters = listOf(
-        methodCall(definingClass = "Landroid/graphics/Rect;", name = "width"),
-        methodCall(definingClass = "Landroid/graphics/Rect;", name = "height"),
-        // minimum_player_width_for_landscape_engagement_panel
-        literal(2131168917L)
+    parameters = listOf(
+        "Lcom/google/android/libraries/youtube/reel/internal/player/ReelPlayerView;",
+        "Lcom/google/android/libraries/youtube/reel/internal/pager/ReelRecyclerView;",
+        "L"
     )
 )
