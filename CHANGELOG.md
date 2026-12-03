@@ -1,3 +1,9 @@
+## [1.9.10](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.9...v1.9.10) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* slide the portrait Shorts comments side panel smoothly when it opens and closes ([cbfa1ec](https://github.com/IHAIVAL/Shortsrep/commit/cbfa1ecafb753cda053392d0bf53152cca46b475))
+
 ## [1.9.9](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.8...v1.9.9) (2026-12-03)
 
 ### 🐛 Bug Fixes
