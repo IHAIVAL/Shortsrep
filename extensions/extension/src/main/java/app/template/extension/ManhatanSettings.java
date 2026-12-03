@@ -321,10 +321,15 @@ public final class ManhatanSettings {
                                 int offset = (Integer) value;
                                 int screenWidth = metrics.widthPixels;
                                 int panelWidth = screenWidth - portraitContentWidth(metrics, screenWidth);
-                                if (panelWidth > 0 && offset > panelWidth) {
+                                // In portrait the slide starts at the screen width and ends
+                                // near the panel width before the final 0. Map that range onto
+                                // panel width .. 0, so the panel slides in from the edge.
+                                if (panelWidth > 0 && offset > panelWidth && screenWidth > panelWidth) {
+                                    int mapped = Math.round(panelWidth * Math.min(1f,
+                                            (offset - panelWidth) / (float) (screenWidth - panelWidth)));
                                     sideWidthCalls.incrementAndGet();
-                                    lastSideWidth = offset + " -> " + panelWidth;
-                                    args = new Object[]{panelWidth};
+                                    lastSideWidth = offset + " -> " + mapped;
+                                    args = new Object[]{mapped};
                                 }
                             }
                         }
