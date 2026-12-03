@@ -64,6 +64,7 @@ public final class ScreenshotPatch {
      * Icon for the regular player button row: the Material outlined camera, with the same stroke
      * weight as the other buttons in that row (copy, captions). Falls back to {@link #OVERLAY_ICON}.
      */
+    private static final String SHORTS_ICON = "reel_camera_bold_24dp";
     private static final String PLAYER_ROW_ICON = "quantum_gm_ic_photo_camera_vd_theme_24";
 
     /**
@@ -485,8 +486,8 @@ public final class ScreenshotPatch {
     }
 
     /**
-     * A button drawn like the Shorts action buttons: the app's outline camera icon in white over
-     * a short label, both with the same soft shadow, without a background.
+     * A button drawn like the Shorts action buttons: the app's bold camera icon in white, without a
+     * label or background.
      */
     private static android.widget.LinearLayout createShortsStyleButton(Activity activity) {
         android.widget.LinearLayout layout = new android.widget.LinearLayout(activity);
@@ -497,8 +498,12 @@ public final class ScreenshotPatch {
         layout.setPadding(0, pad, 0, pad);
 
         ImageView icon = new ImageView(activity);
-        int iconId = activity.getResources().getIdentifier(
-                OVERLAY_ICON, "drawable", activity.getPackageName());
+        // The bold camera of the Shorts camera, matching the stroke of the like and comment icons.
+        int iconId = 0;
+        for (String name : new String[]{SHORTS_ICON, PLAYER_ROW_ICON, OVERLAY_ICON}) {
+            iconId = activity.getResources().getIdentifier(name, "drawable", activity.getPackageName());
+            if (iconId != 0) break;
+        }
         Drawable drawable = null;
         if (iconId != 0) {
             try {
@@ -516,16 +521,6 @@ public final class ScreenshotPatch {
         int iconSize = dp(root, 24);
         layout.addView(icon, new android.widget.LinearLayout.LayoutParams(iconSize, iconSize));
 
-        TextView label = new TextView(activity);
-        label.setText("캡처");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
-        label.setShadowLayer(dp(root, 2), 0, dp(root, 1) / 2f, 0x66000000);
-        label.setGravity(Gravity.CENTER_HORIZONTAL);
-        android.widget.LinearLayout.LayoutParams labelParams = new android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        labelParams.topMargin = dp(root, 4);
-        layout.addView(label, labelParams);
         return layout;
     }
 
