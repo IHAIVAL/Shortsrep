@@ -87,7 +87,8 @@ public final class ManhatanSettings {
      * Injection point. Orientation passed to the engagement panel style check.
      */
     public static int overridePanelOrientation(int orientation) {
-        int result = sidePanelEnabled() ? Configuration.ORIENTATION_LANDSCAPE : orientation;
+        int result = orientation != Configuration.ORIENTATION_LANDSCAPE && shortsSidePanelApplies()
+                ? Configuration.ORIENTATION_LANDSCAPE : orientation;
         panelOrientationCalls.incrementAndGet();
         lastPanelOrientation = orientation + " -> " + result;
         return result;
@@ -310,7 +311,7 @@ public final class ManhatanSettings {
                         }
                         Object value = args[0];
                         recordSideOffset(value);
-                        if (value instanceof Integer && sidePanelEnabled()) {
+                        if (value instanceof Integer && sidePanelEnabled() && isShortsActive()) {
                             android.content.res.Resources resources = appResources();
                             Configuration configuration = resources.getConfiguration();
                             if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
@@ -361,7 +362,7 @@ public final class ManhatanSettings {
      */
     public static boolean overrideFloatingPanel(boolean original, int panelStyle) {
         boolean result = original;
-        if (!original && panelStyle == 3 && sidePanelEnabled()) {
+        if (!original && panelStyle == 3 && sidePanelEnabled() && isShortsActive()) {
             Configuration configuration = appResources().getConfiguration();
             if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                     && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) {
@@ -410,9 +411,81 @@ public final class ManhatanSettings {
         return mapped;
     }
 
+    private static java.lang.ref.WeakReference<android.view.View> shortsPlayer =
+            new java.lang.ref.WeakReference<>(null);
+
+    /** Injection point. The Shorts player view, set up when the Shorts player is laid out. */
+    public static void setShortsPlayer(android.view.View player) {
+        if (player != null) shortsPlayer = new java.lang.ref.WeakReference<>(player);
+    }
+
+    /** Whether the Shorts player is on screen, so a panel opening now belongs to Shorts. */
+    private static boolean isShortsActive() {
+        android.view.View player = shortsPlayer.get();
+        return player != null && player.isAttachedToWindow() && player.isShown();
+    }
+
+    /** Whether the Shorts side panel applies now: enabled, Shorts on screen, large portrait. */
+    private static boolean shortsSidePanelApplies() {
+        if (!sidePanelEnabled() || !isShortsActive()) return false;
+        Configuration configuration = appResources().getConfiguration();
+        return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+    }
+
+    static final MapperState CONTAINER_COMBINER = new MapperState("panel container combiner");
+    static final MapperState SIZE_COMBINER = new MapperState("panel size combiner");
+
+    /**
+     * Injection point. Wraps a combiner of ("landscape", panel) used to lay out each panel. While
+     * the Shorts player is on screen in portrait on a large screen, "landscape" is reported as
+     * true, so the panel is laid out beside the video. Other panels keep the original value.
+     */
+    public static Object wrapPanelContainerCombiner(Object original) {
+        return wrapLandscapeCombiner(original, CONTAINER_COMBINER);
+    }
+
+    /** Injection point. Same as {@link #wrapPanelContainerCombiner}, for the panel size. */
+    public static Object wrapPanelSizeCombiner(Object original) {
+        return wrapLandscapeCombiner(original, SIZE_COMBINER);
+    }
+
+    private static Object wrapLandscapeCombiner(Object original, MapperState combinerState) {
+        try {
+            Class<?> combinerInterface = Class.forName("bspm");
+            Object replacement = java.lang.reflect.Proxy.newProxyInstance(
+                    combinerInterface.getClassLoader(),
+                    new Class<?>[]{combinerInterface},
+                    (proxy, method, args) -> {
+                        if (method.getDeclaringClass() == Object.class) {
+                            switch (method.getName()) {
+                                case "equals": return proxy == args[0];
+                                case "hashCode": return System.identityHashCode(proxy);
+                                default: return "Manhatan " + combinerState.name;
+                            }
+                        }
+                        if (args != null && args.length == 2 && Boolean.FALSE.equals(args[0])
+                                && shortsSidePanelApplies()) {
+                            args = new Object[]{Boolean.TRUE, args[1]};
+                            combinerState.calls.incrementAndGet();
+                            combinerState.last = "false -> true";
+                        } else if (args != null && args.length > 0) {
+                            combinerState.last = String.valueOf(args[0]) + " (kept)";
+                        }
+                        return method.invoke(original, args);
+                    });
+            combinerState.state = "wrapped";
+            return replacement;
+        } catch (Throwable ex) {
+            combinerState.state = "wrap failed: " + ex;
+            android.util.Log.e(TAG, "Could not wrap " + combinerState.name, ex);
+            return original;
+        }
+    }
+
     /** Whether the portrait side panel is placed on the left of the video. */
     private static boolean portraitPanelOnLeft(android.content.res.Resources resources) {
-        if (!sidePanelEnabled() || !getBoolean(SHORTS_SIDE_PANEL_LEFT, true)) return false;
+        if (!sidePanelEnabled() || !getBoolean(SHORTS_SIDE_PANEL_LEFT, true) || !isShortsActive()) return false;
         Configuration configuration = resources.getConfiguration();
         return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
                 && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
@@ -521,7 +594,7 @@ public final class ManhatanSettings {
     }
 
     private static void applySidePanelWidth(android.view.View panel) {
-        if (!sidePanelEnabled()) return;
+        if (!sidePanelEnabled() || !isShortsActive()) return;
         android.content.res.Resources resources = panel.getResources();
         Configuration configuration = resources.getConfiguration();
         if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -565,8 +638,9 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + CONTAINER_MAPPER.report()
-                + SIZE_MAPPER.report()
+                + "shorts player on screen: " + isShortsActive() + "\n"
+                + CONTAINER_COMBINER.report()
+                + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)

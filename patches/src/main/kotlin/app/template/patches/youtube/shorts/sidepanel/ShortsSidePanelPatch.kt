@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
@@ -72,54 +73,36 @@ val shortsSidePanelPatch = patch(
             )
         }
 
-        // 4. Engagement panel container: the "landscape" function that decides whether the panel
-        //    is placed beside the content. It is created as `new X(10)`, where X(int) is a
-        //    switch-based function class; the instance is replaced right after its constructor.
-        EngagementPanelContainerSetupFingerprint.method.apply {
-            val instructions = implementation!!.instructions.toList()
-            val constructorIndex = instructions.indices.first { index ->
-                val instruction = instructions[index]
-                if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
-                val reference = (instruction as ReferenceInstruction).reference as MethodReference
-                if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) return@first false
-                val literal = instructions.getOrNull(index - 1) as? NarrowLiteralInstruction
-                literal?.narrowLiteral == 10
+        // 4. Engagement panel container: combines "landscape" with the panel and places the
+        //    panel beside the content when it is true. The combiner (`new X(15)`) is wrapped so
+        //    the Shorts panel is placed beside the video in portrait on large screens too. It
+        //    runs for every panel, so other panels (posts, regular videos) keep their layout.
+        wrapConstructedInstance(
+            EngagementPanelContainerSetupFingerprint.method,
+            15,
+            "wrapPanelContainerCombiner"
+        )
+
+        // 5. Engagement panel size: combines "landscape" with the panel content to pick the side
+        //    size or the bottom size. The combiner (`new X(11)`) in the helper called by the
+        //    side stream is wrapped the same way.
+        EngagementPanelSideStreamFingerprint.let { fingerprint ->
+            val helper = fingerprint.method.implementation!!.instructions
+                .filter { it.opcode == Opcode.INVOKE_STATIC }
+                .map { (it as ReferenceInstruction).reference as MethodReference }
+                .first { it.definingClass == fingerprint.method.definingClass }
+            val helperMethod = fingerprint.classDef.methods.single { method ->
+                method.name == helper.name &&
+                        method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
             }
-            val constructor = instructions[constructorIndex] as FiveRegisterInstruction
-            val functionType = ((instructions[constructorIndex + 1] as ReferenceInstruction)
-                .reference as MethodReference).parameterTypes.first()
-            val register = constructor.registerC
-            addInstructions(
-                constructorIndex + 1,
-                """
-                    invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->replacePanelLandscapeMapper(Ljava/lang/Object;)Ljava/lang/Object;
-                    move-result-object v$register
-                    check-cast v$register, $functionType
-                """
-            )
+            wrapConstructedInstance(helperMethod, 11, "wrapPanelSizeCombiner")
         }
 
-        // 5. Engagement panel size: the "landscape" function that picks the side size or the
-        //    bottom size of the panel. Replaced right after its constructor.
-        EngagementPanelSideStreamFingerprint.let { fingerprint ->
-            fingerprint.method.apply {
-                val matches = fingerprint.instructionMatches
-                val literal = getInstruction<NarrowLiteralInstruction>(matches[4].index).narrowLiteral
-                check(literal == 16) { "Unexpected panel size function id: $literal" }
-                val constructorIndex = matches[5].index
-                val register = getInstruction<FiveRegisterInstruction>(constructorIndex).registerC
-                val functionType = (getInstruction<ReferenceInstruction>(constructorIndex + 1)
-                    .reference as MethodReference).parameterTypes.first()
-                addInstructions(
-                    constructorIndex + 1,
-                    """
-                        invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->replacePanelSizeLandscapeMapper(Ljava/lang/Object;)Ljava/lang/Object;
-                        move-result-object v$register
-                        check-cast v$register, $functionType
-                    """
-                )
-            }
-        }
+        // Shorts player view, to tell when a panel belongs to Shorts.
+        ShortsPlayerPanelLayoutFingerprint.method.addInstructions(
+            0,
+            "invoke-static/range { p1 .. p1 }, $EXTENSION_SETTINGS_CLASS->setShortsPlayer(Landroid/view/View;)V"
+        )
 
         // 6. Engagement panel side size: the function that makes size(width, 0) from the side
         //    width. Created as `new F(19)` with the id in a register set at the method start.
@@ -269,6 +252,40 @@ val shortsSidePanelPatch = patch(
                 invoke-static { p0 }, $EXTENSION_SETTINGS_CLASS->shortsIsLandscape(Landroid/content/res/Configuration;)Z
                 move-result v0
                 return v0
+            """
+        )
+    }
+}
+
+/**
+ * Replaces the instance made by `new X(id)` (X(int) is a switch-based function class) in the
+ * method with the result of the extension method, right after its constructor.
+ */
+private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMethod: String) {
+    method.apply {
+        val instructions = implementation!!.instructions.toList()
+        val constructorIndex = instructions.indices.first { index ->
+            val instruction = instructions[index]
+            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+            val reference = (instruction as ReferenceInstruction).reference as MethodReference
+            if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) return@first false
+            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
+        }
+        val register = (instructions[constructorIndex] as FiveRegisterInstruction).registerC
+        // Type expected by the instruction that uses the instance.
+        val user = instructions[constructorIndex + 1] as FiveRegisterInstruction
+        val userReference = (user as ReferenceInstruction).reference as MethodReference
+        val userRegisters = listOf(user.registerC, user.registerD, user.registerE, user.registerF, user.registerG)
+            .take(user.registerCount)
+        val isStatic = user.opcode == Opcode.INVOKE_STATIC
+        val position = userRegisters.indexOf(register) - (if (isStatic) 0 else 1)
+        val type = userReference.parameterTypes[position].toString()
+        addInstructions(
+            constructorIndex + 1,
+            """
+                invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->$extensionMethod(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v$register
+                check-cast v$register, $type
             """
         )
     }
