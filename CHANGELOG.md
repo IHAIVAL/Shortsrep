@@ -1,3 +1,9 @@
+## [1.13.9](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.8...v1.13.9) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* size the Shorts side panel before its first frame after unfolding ([8579eac](https://github.com/IHAIVAL/Shortsrep/commit/8579eacde96e8030c74e8ff1c2759404205a9d3c))
+
 ## [1.13.8](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.7...v1.13.8) (2026-12-03)
 
 ### 🐛 Bug Fixes
