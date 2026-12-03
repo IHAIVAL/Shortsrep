@@ -1,3 +1,9 @@
+## [1.13.6](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.5...v1.13.6) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* crash when showing the side switch button, and reset the seek bar on the cover screen ([e32e814](https://github.com/IHAIVAL/Shortsrep/commit/e32e81459ac055dfb7fa883c5b66b3c4408d5f3e))
+
 ## [1.13.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.4...v1.13.5) (2026-12-03)
 
 ### 🐛 Bug Fixes
