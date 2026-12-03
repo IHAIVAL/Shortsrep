@@ -141,6 +141,18 @@ val shortsSidePanelPatch = patch(
             }
         }
 
+        // Panel corners: the Shorts side panel uses the floating style (all corners rounded), so
+        // the inner corners are rounded when it is on the left too. Flags: p1 = side, p4 = floating.
+        EngagementPanelCornersFingerprint.method.addInstructions(
+            0,
+            """
+                invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->overridePanelCornerFlag(Z)Z
+                move-result p1
+                invoke-static { p4 }, $EXTENSION_SETTINGS_CLASS->overridePanelCornerFlag(Z)Z
+                move-result p4
+            """
+        )
+
         // Shorts player top margin: kept below the status bar on large screens in portrait.
         // The setter applies the margin to the player and the current page (layout spec 4).
         ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->

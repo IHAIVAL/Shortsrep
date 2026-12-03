@@ -227,3 +227,18 @@ internal object EngagementPanelSlideFingerprint : Fingerprint(
         )
     )
 )
+
+/**
+ * Engagement panel corner style: (context, side, ?, ?, floating, panel, content, config).
+ * Floating rounds all corners; otherwise only the corners away from the screen edge it expects.
+ *
+ * 21.30.216: Lajve;->f(Landroid/content/Context; Z Z Z Z Landroid/view/View; Landroid/view/View; Lyba;)V
+ */
+internal object EngagementPanelCornersFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    parameters = listOf("Landroid/content/Context;", "Z", "Z", "Z", "Z", "Landroid/view/View;", "Landroid/view/View;", "L"),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/drawable/GradientDrawable;", name = "setCornerRadii")
+    )
+)

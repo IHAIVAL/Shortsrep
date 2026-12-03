@@ -578,6 +578,7 @@ public final class ManhatanSettings {
      */
     public static void setPanelTranslationX(android.view.View view, float translation) {
         try {
+            if (translation == 0f && isEngagementPanel(view)) updateSideToggle(view);
             if (translation != 0f && isEngagementPanel(view) && portraitPanelOnLeft(view.getResources())) {
                 leftPanelCalls.incrementAndGet();
                 view.setTranslationX(-translation);
@@ -602,6 +603,7 @@ public final class ManhatanSettings {
             int end = left ? 0 : margin;
             android.view.ViewGroup.MarginLayoutParams params =
                     (android.view.ViewGroup.MarginLayoutParams) player.getLayoutParams();
+            applyTimeBarMargin(player, start, end);
             if (params.getMarginStart() == start && params.getMarginEnd() == end) return;
             leftPlayerCalls.incrementAndGet();
             params.setMarginStart(start);
@@ -610,6 +612,46 @@ public final class ManhatanSettings {
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "mirrorPlayerMargin failure", ex);
         }
+    }
+
+    /**
+     * The Shorts seek bar overlay spans the whole screen, so the side panel covers part of it.
+     * It gets the same side margins as the video.
+     */
+    private static void applyTimeBarMargin(android.view.View anyView, int start, int end) {
+        int id = anyView.getResources().getIdentifier(
+                "reel_time_bar", "id", anyView.getContext().getPackageName());
+        android.view.View timeBar = id == 0 ? null : anyView.getRootView().findViewById(id);
+        if (timeBar == null || !(timeBar.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+        android.view.ViewGroup.MarginLayoutParams params =
+                (android.view.ViewGroup.MarginLayoutParams) timeBar.getLayoutParams();
+        if (params.getMarginStart() == start && params.getMarginEnd() == end) return;
+        params.setMarginStart(start);
+        params.setMarginEnd(end);
+        timeBar.setLayoutParams(params);
+        lastTimeBarMargin = start + "/" + end;
+    }
+
+    static volatile String lastTimeBarMargin = "-";
+    static volatile String toggleState = "-";
+
+    static final java.util.concurrent.atomic.AtomicInteger cornerCalls = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Injection point. Corner style flags of a panel: side panel and floating (all corners
+     * rounded). The Shorts side panel uses the floating style, so its inner corners are rounded
+     * on either side.
+     */
+    public static boolean overridePanelCornerFlag(boolean original) {
+        try {
+            if (!original && shortsSidePanelSideApplies(appResources())) {
+                cornerCalls.incrementAndGet();
+                return true;
+            }
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "overridePanelCornerFlag failure", ex);
+        }
+        return original;
     }
 
     /** Asks the Shorts player layout to apply its side panel margin again (player and page). */
@@ -673,10 +715,14 @@ public final class ManhatanSettings {
         android.content.res.Resources resources = panel.getResources();
         int closeId = resources.getIdentifier("close_button", "id", panel.getContext().getPackageName());
         android.view.View close = closeId == 0 ? null : panel.findViewById(closeId);
-        if (close == null || !(close.getParent() instanceof android.view.ViewGroup)) return;
+        if (close == null || !(close.getParent() instanceof android.view.ViewGroup)) {
+            toggleState = "no close button (id " + closeId + ")";
+            return;
+        }
         android.view.ViewGroup row = (android.view.ViewGroup) close.getParent();
         android.view.View existing = row.findViewWithTag(SIDE_TOGGLE_TAG);
         boolean show = shortsSidePanelSideApplies(resources);
+        toggleState = (existing != null ? "present" : "absent") + " show=" + show;
         if (!show) {
             if (existing != null && existing.getVisibility() != android.view.View.GONE) {
                 existing.setVisibility(android.view.View.GONE);
@@ -849,6 +895,8 @@ public final class ManhatanSettings {
                 + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
+                + "side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
+                + " corner overrides: " + cornerCalls.get() + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
                 + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
                 + "panel animation config: " + animationConfigState + " calls=" + animationConfigCalls.get() + "\n"
