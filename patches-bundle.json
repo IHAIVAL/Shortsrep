@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T03:23:16",
-  "description": "## [1.9.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.3...v1.9.4) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* narrow the Shorts comments side panel to the space beside the video in portrait ([c9914fa](https://github.com/IHAIVAL/Shortsrep/commit/c9914fadc1c2e90076601d8af8e3c57de5b3777e))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.9.4/patches-1.9.4.mpp",
+  "created_at": "2026-12-03T03:52:39",
+  "description": "## [1.9.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.4...v1.9.5) (2026-12-03)\n\n### 🐛 Bug Fixes\n\n* slide the Shorts comments side panel in from the edge in portrait ([fe430cf](https://github.com/IHAIVAL/Shortsrep/commit/fe430cfa79a289ee25f2ca4e4a277f19f49e099c))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.9.5/patches-1.9.5.mpp",
   "signature_download_url": "",
-  "version": "1.9.4"
+  "version": "1.9.5"
 }
