@@ -1,3 +1,9 @@
+## [1.13.12](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.11...v1.13.12) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* draw the Shorts screenshot button like the other Shorts action buttons ([291648a](https://github.com/IHAIVAL/Shortsrep/commit/291648a58d9122aa57ebfcb4cbf42e91d879e4d0))
+
 ## [1.13.11](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.10...v1.13.11) (2026-12-03)
 
 ### 🐛 Bug Fixes
