@@ -1,3 +1,9 @@
+## [1.9.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.4...v1.9.5) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* slide the Shorts comments side panel in from the edge in portrait ([fe430cf](https://github.com/IHAIVAL/Shortsrep/commit/fe430cfa79a289ee25f2ca4e4a277f19f49e099c))
+
 ## [1.9.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.9.3...v1.9.4) (2026-12-03)
 
 ### 🐛 Bug Fixes
