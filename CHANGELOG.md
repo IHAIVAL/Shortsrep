@@ -1,3 +1,9 @@
+## [1.13.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.2...v1.13.3) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* show the side switch in the visible panel header and end the Shorts side panel above the navigation bar ([12d60c2](https://github.com/IHAIVAL/Shortsrep/commit/12d60c25c174d3933656d264e2cd887df36cb7c5))
+
 ## [1.13.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.1...v1.13.2) (2026-12-03)
 
 ### 🐛 Bug Fixes
