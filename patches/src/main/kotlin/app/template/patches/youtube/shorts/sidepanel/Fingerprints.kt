@@ -108,3 +108,31 @@ internal object EngagementPanelContainerSetupFingerprint : Fingerprint(
         literal(45400535L)
     )
 )
+
+/**
+ * Engagement panel size: "is the panel beside the content" stream. Maps the configuration with a
+ * function that returns orientation == landscape (`new X(16)`), then the panel controller picks
+ * the side size (width, 0) or the bottom size (0, height) from it.
+ *
+ * 21.30.216: Lakgv;->s(Lbsny; Lbsnn;)Lbsnn;
+ */
+internal object EngagementPanelSideStreamFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "L",
+    parameters = listOf("L", "L"),
+    filters = listOf(
+        opcode(Opcode.SGET_OBJECT),
+        opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
+        opcode(Opcode.CONST_16, MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_DIRECT, MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_STATIC, MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT, MatchAfterImmediately())
+    )
+)

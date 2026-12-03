@@ -98,7 +98,29 @@ val shortsSidePanelPatch = patch(
             )
         }
 
-        // 5. Shorts layout landscape check. Replaced by the extension.
+        // 5. Engagement panel size: the "landscape" function that picks the side size or the
+        //    bottom size of the panel. Replaced right after its constructor.
+        EngagementPanelSideStreamFingerprint.let { fingerprint ->
+            fingerprint.method.apply {
+                val matches = fingerprint.instructionMatches
+                val literal = getInstruction<NarrowLiteralInstruction>(matches[4].index).narrowLiteral
+                check(literal == 16) { "Unexpected panel size function id: $literal" }
+                val constructorIndex = matches[5].index
+                val register = getInstruction<FiveRegisterInstruction>(constructorIndex).registerC
+                val functionType = (getInstruction<ReferenceInstruction>(constructorIndex + 1)
+                    .reference as MethodReference).parameterTypes.first()
+                addInstructions(
+                    constructorIndex + 1,
+                    """
+                        invoke-static { v$register }, $EXTENSION_SETTINGS_CLASS->replacePanelSizeLandscapeMapper(Ljava/lang/Object;)Ljava/lang/Object;
+                        move-result-object v$register
+                        check-cast v$register, $functionType
+                    """
+                )
+            }
+        }
+
+        // 6. Shorts layout landscape check. Replaced by the extension.
         ShortsIsLandscapeFingerprint.method.addInstructions(
             0,
             """

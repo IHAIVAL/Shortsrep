@@ -32,9 +32,6 @@ public final class ManhatanSettings {
     static final java.util.concurrent.atomic.AtomicInteger shortsSideFlagCalls = new java.util.concurrent.atomic.AtomicInteger();
     static volatile String lastShortsSideFlag = "-";
     static volatile String shortsSideStreamState = "not wrapped";
-    static volatile String panelLandscapeMapperState = "not replaced";
-    static final java.util.concurrent.atomic.AtomicInteger panelLandscapeCalls = new java.util.concurrent.atomic.AtomicInteger();
-    static volatile String lastPanelLandscape = "-";
 
     private static final int LARGE_SCREEN_DP = 600;
 
@@ -150,6 +147,37 @@ public final class ManhatanSettings {
      * true, and at the bottom otherwise. Large screens map to true in portrait too.
      */
     public static Object replacePanelLandscapeMapper(Object original) {
+        return replaceLandscapeMapper(original, CONTAINER_MAPPER);
+    }
+
+    /**
+     * Injection point. Replaces the function that maps the configuration to "landscape" for the
+     * engagement panel size. When it is true the panel gets the side size (width, 0), otherwise
+     * the bottom size (0, height).
+     */
+    public static Object replacePanelSizeLandscapeMapper(Object original) {
+        return replaceLandscapeMapper(original, SIZE_MAPPER);
+    }
+
+    static final class MapperState {
+        final String name;
+        volatile String state = "not replaced";
+        final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        volatile String last = "-";
+
+        MapperState(String name) {
+            this.name = name;
+        }
+
+        String report() {
+            return name + ": " + state + " calls=" + calls.get() + " last=" + last + "\n";
+        }
+    }
+
+    static final MapperState CONTAINER_MAPPER = new MapperState("panel landscape function");
+    static final MapperState SIZE_MAPPER = new MapperState("panel size landscape function");
+
+    private static Object replaceLandscapeMapper(Object original, MapperState mapperState) {
         try {
             Class<?> functionInterface = Class.forName("bspv");
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
@@ -160,7 +188,7 @@ public final class ManhatanSettings {
                             switch (method.getName()) {
                                 case "equals": return proxy == args[0];
                                 case "hashCode": return System.identityHashCode(proxy);
-                                default: return "ManhatanPanelLandscape";
+                                default: return "Manhatan " + mapperState.name;
                             }
                         }
                         Object value = args[0];
@@ -172,15 +200,15 @@ public final class ManhatanSettings {
                         boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
                         boolean result = landscape || (sidePanelEnabled()
                                 && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP);
-                        panelLandscapeCalls.incrementAndGet();
-                        lastPanelLandscape = landscape + " -> " + result;
+                        mapperState.calls.incrementAndGet();
+                        mapperState.last = landscape + " -> " + result;
                         return result;
                     });
-            panelLandscapeMapperState = "replaced";
+            mapperState.state = "replaced";
             return replacement;
         } catch (Throwable ex) {
-            panelLandscapeMapperState = "replace failed: " + ex;
-            android.util.Log.e(TAG, "Could not replace the panel landscape function", ex);
+            mapperState.state = "replace failed: " + ex;
+            android.util.Log.e(TAG, "Could not replace " + mapperState.name, ex);
             return original;
         }
     }
@@ -214,8 +242,8 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + "panel landscape function: " + panelLandscapeMapperState
-                + " calls=" + panelLandscapeCalls.get() + " last=" + lastPanelLandscape + "\n"
+                + CONTAINER_MAPPER.report()
+                + SIZE_MAPPER.report()
                 + "shorts side panel stream: " + shortsSideStreamState
                 + " flag calls=" + shortsSideFlagCalls.get() + " last=" + lastShortsSideFlag + "\n";
     }
