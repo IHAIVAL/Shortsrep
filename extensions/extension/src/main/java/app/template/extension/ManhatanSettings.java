@@ -888,6 +888,7 @@ public final class ManhatanSettings {
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     static final java.util.concurrent.atomic.AtomicInteger panelWidthCalls = new java.util.concurrent.atomic.AtomicInteger();
     static volatile String lastPanelWidth = "-";
+    static int skippedPanelFrames;
 
     /**
      * Injection point. Called after the app sets the engagement panel layout. In portrait the app
@@ -900,6 +901,21 @@ public final class ManhatanSettings {
             applyPanelGravityNow(panel);
             updateSideToggle(panel);
             if (sizedPanels.add(panel)) {
+                // Right after unfolding, the first frame of the panel can still be laid out at the
+                // cover screen's full width. Fix the size before that frame is drawn.
+                panel.getViewTreeObserver().addOnPreDrawListener(() -> {
+                    try {
+                        if (panel.isShown() && applySidePanelWidth(panel) && skippedPanelFrames < 2) {
+                            applyPanelGravityNow(panel);
+                            skippedPanelFrames++;
+                            return false;
+                        }
+                    } catch (Throwable ex) {
+                        android.util.Log.e(TAG, "panel pre-draw failure", ex);
+                    }
+                    skippedPanelFrames = 0;
+                    return true;
+                });
                 panel.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                  oldLeft, oldTop, oldRight, oldBottom) ->
                         view.post(() -> {
@@ -913,16 +929,16 @@ public final class ManhatanSettings {
         }
     }
 
-    private static void applySidePanelWidth(android.view.View panel) {
-        if (!sidePanelEnabled() || !isShortsActive()) return;
+    private static boolean applySidePanelWidth(android.view.View panel) {
+        if (!sidePanelEnabled() || !isShortsActive()) return false;
         android.content.res.Resources resources = panel.getResources();
         Configuration configuration = resources.getConfiguration();
         if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 || configuration.smallestScreenWidthDp < LARGE_SCREEN_DP) {
-            return;
+            return false;
         }
         android.view.ViewGroup.LayoutParams params = panel.getLayoutParams();
-        if (params == null) return;
+        if (params == null) return false;
         android.util.DisplayMetrics metrics = resources.getDisplayMetrics();
         android.view.ViewParent parent = panel.getParent();
         int width = parent instanceof android.view.View && ((android.view.View) parent).getWidth() > 0
@@ -950,6 +966,7 @@ public final class ManhatanSettings {
             changed = true;
         }
         if (changed) panel.setLayoutParams(params);
+        return changed;
     }
 
     static volatile String lastPanelHeight = "-";
