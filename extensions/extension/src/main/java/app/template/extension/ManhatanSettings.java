@@ -414,9 +414,73 @@ public final class ManhatanSettings {
     private static java.lang.ref.WeakReference<android.view.View> shortsPlayer =
             new java.lang.ref.WeakReference<>(null);
 
-    /** Injection point. The Shorts player view, set up when the Shorts player is laid out. */
-    public static void setShortsPlayer(android.view.View player) {
-        if (player != null) shortsPlayer = new java.lang.ref.WeakReference<>(player);
+    private static java.lang.ref.WeakReference<Object> shortsPlayerLayout =
+            new java.lang.ref.WeakReference<>(null);
+
+    /**
+     * Injection point. The Shorts player view and its layout controller, set up when the Shorts
+     * player is laid out. The player is then moved below the status bar (see
+     * {@link #adjustPlayerTopMargin}) by asking the controller to apply its top margin.
+     */
+    public static void setShortsPlayer(Object layout, android.view.View player) {
+        if (player == null) return;
+        shortsPlayer = new java.lang.ref.WeakReference<>(player);
+        shortsPlayerLayout = new java.lang.ref.WeakReference<>(layout);
+        player.post(ManhatanSettings::applyPlayerTopMargin);
+    }
+
+    private static void applyPlayerTopMargin() {
+        try {
+            Object layout = shortsPlayerLayout.get();
+            if (layout == null || !keepShortsBelowStatusBar()) return;
+            java.lang.reflect.Method topMargin = layout.getClass().getDeclaredMethod("e", int.class);
+            topMargin.setAccessible(true);
+            topMargin.invoke(layout, 0);
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "applyPlayerTopMargin failure", ex);
+        }
+    }
+
+    /** Status bar height, from the window insets of the Shorts player when it is attached. */
+    private static int statusBarHeight() {
+        android.view.View player = shortsPlayer.get();
+        if (player != null) {
+            android.view.WindowInsets insets = player.getRootWindowInsets();
+            if (insets != null && insets.getSystemWindowInsetTop() > 0) {
+                return insets.getSystemWindowInsetTop();
+            }
+        }
+        android.content.res.Resources resources = appResources();
+        int id = resources.getIdentifier("status_bar_height", "dimen", "android");
+        return id != 0 ? resources.getDimensionPixelSize(id) : 0;
+    }
+
+    /** The Shorts video is kept below the status bar in large portrait, as when a panel is open. */
+    private static boolean keepShortsBelowStatusBar() {
+        if (!sidePanelEnabled()) return false;
+        Configuration configuration = appResources().getConfiguration();
+        return configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+                && configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP;
+    }
+
+    static volatile String lastTopMargin = "-";
+
+    /**
+     * Injection point. Top margin of the Shorts player. The app moves the video below the status
+     * bar only while a side panel is open, so the video shrinks when the panel opens. On large
+     * screens in portrait the video always stays below the status bar instead.
+     */
+    public static int adjustPlayerTopMargin(int margin) {
+        try {
+            if (keepShortsBelowStatusBar()) {
+                int result = Math.max(margin, statusBarHeight());
+                lastTopMargin = margin + " -> " + result;
+                return result;
+            }
+        } catch (Throwable ex) {
+            android.util.Log.e(TAG, "adjustPlayerTopMargin failure", ex);
+        }
+        return margin;
     }
 
     /** Whether the Shorts player is on screen, so a panel opening now belongs to Shorts. */
@@ -563,9 +627,20 @@ public final class ManhatanSettings {
         }
     }
 
-    /** Width of the 9:16 video at full height, leaving at least the minimum panel width. */
+    /**
+     * Width of the 9:16 video at the height of the Shorts player (below the status bar), leaving
+     * at least the minimum panel width. The video then fills the space beside the panel without
+     * black bars at its sides.
+     */
     private static int portraitContentWidth(android.util.DisplayMetrics metrics, int width) {
-        int videoWidth = Math.round(metrics.heightPixels * 9f / 16f);
+        int height = metrics.heightPixels;
+        android.view.View player = shortsPlayer.get();
+        if (player != null && player.getParent() instanceof android.view.View
+                && ((android.view.View) player.getParent()).getHeight() > 0) {
+            height = ((android.view.View) player.getParent()).getHeight();
+        }
+        if (keepShortsBelowStatusBar()) height -= statusBarHeight();
+        int videoWidth = Math.round(height * 9f / 16f);
         int minimum = Math.round(MIN_PORTRAIT_PANEL_DP * metrics.density);
         return Math.min(videoWidth, width - minimum);
     }
@@ -638,7 +713,7 @@ public final class ManhatanSettings {
                 + "overrideSidePanelLandscape: calls=" + sidePanelLandscapeCalls.get() + " last=" + lastSidePanelLandscape + "\n"
                 + "overridePanelOrientation: calls=" + panelOrientationCalls.get() + " last=" + lastPanelOrientation + "\n"
                 + "shortsIsLandscape: calls=" + shortsLandscapeCalls.get() + " last=" + lastShortsLandscape + "\n"
-                + "shorts player on screen: " + isShortsActive() + "\n"
+                + "shorts player on screen: " + isShortsActive() + " top margin: " + lastTopMargin + "\n"
                 + CONTAINER_COMBINER.report()
                 + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"

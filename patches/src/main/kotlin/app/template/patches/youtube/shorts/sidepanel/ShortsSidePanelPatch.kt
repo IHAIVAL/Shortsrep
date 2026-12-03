@@ -101,7 +101,30 @@ val shortsSidePanelPatch = patch(
         // Shorts player view, to tell when a panel belongs to Shorts.
         ShortsPlayerPanelLayoutFingerprint.method.addInstructions(
             0,
-            "invoke-static/range { p1 .. p1 }, $EXTENSION_SETTINGS_CLASS->setShortsPlayer(Landroid/view/View;)V"
+            "invoke-static/range { p0 .. p1 }, $EXTENSION_SETTINGS_CLASS->setShortsPlayer(Ljava/lang/Object;Landroid/view/View;)V"
+        )
+
+        // Shorts player top margin: kept below the status bar on large screens in portrait.
+        // The setter applies the margin to the player and the current page (layout spec 4).
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+            method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
+                    method.implementation?.instructions?.let { instructions ->
+                        instructions.any {
+                            it.opcode == Opcode.CONST_CLASS && (it as ReferenceInstruction).reference.toString() ==
+                                    "Landroid/view/ViewGroup\$MarginLayoutParams;"
+                        } && instructions.none {
+                            it.opcode == Opcode.CONST_CLASS && (it as ReferenceInstruction).reference.toString() ==
+                                    "Landroid/widget/FrameLayout\$LayoutParams;"
+                        } && instructions.any {
+                            it.opcode == Opcode.CONST_4 && (it as NarrowLiteralInstruction).narrowLiteral == 4
+                        }
+                    } == true
+        }.addInstructions(
+            0,
+            """
+                invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->adjustPlayerTopMargin(I)I
+                move-result p1
+            """
         )
 
         // 6. Engagement panel side size: the function that makes size(width, 0) from the side
