@@ -1,3 +1,14 @@
+## [1.15.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.14.0...v1.15.0) (2026-12-04)
+
+### ✨ New Features
+
+* hide the error toasts of the Morphe JavaScript player code ([c9f7298](https://github.com/IHAIVAL/Shortsrep/commit/c9f7298c5621b1d07429468e1365c4ae1f8d414e))
+
+### 🐛 Bug Fixes
+
+* leave more space between the Shorts screenshot button and the like button ([744e234](https://github.com/IHAIVAL/Shortsrep/commit/744e234dd57753b5860cc93630cc24aa0dd81c98))
+* remove forwarding of video touches with the side panel open ([53ce80d](https://github.com/IHAIVAL/Shortsrep/commit/53ce80d9f5994c0098f9c957e378e717cd5c91a5))
+
 ## [1.14.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.14...v1.14.0) (2026-12-03)
 
 ### ✨ New Features
