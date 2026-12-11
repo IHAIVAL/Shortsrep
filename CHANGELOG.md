@@ -1,3 +1,9 @@
+## [1.16.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.3...v1.16.4) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* stop the startup crash on YouTube 21.35.448 (proxy cast to the wrong type) ([6a82879](https://github.com/IHAIVAL/Shortsrep/commit/6a82879d72342cf9a29db0efc3b2679240d360a9))
+
 ## [1.16.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.2...v1.16.3) (2026-12-11)
 
 ### 🐛 Bug Fixes
