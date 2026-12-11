@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -12,11 +13,15 @@ import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 @Suppress("unused")
@@ -36,6 +41,94 @@ val shortsSidePanelPatch = patch(
     execute {
         // Extension class whose methods return the obfuscated names the extension needs.
         val names = mutableClassDefBy(OBFUSCATED_NAMES_CLASS)
+
+        /**
+         * The engagement panel container setup when its fingerprint does not match: a method that
+         * uses the size behavior, maps a stream and combines streams with `new X(id)` instances.
+         */
+        fun findPanelContainerSetup(): MutableMethod? {
+            val candidates = mutableListOf<Pair<ClassDef, Method>>()
+            classDefForEach { classDef ->
+                classDef.methods.forEach { method ->
+                    if (method.returnType == "V" && method.usesType(ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS)) {
+                        if (method.hasMapAndCombine()) candidates += classDef to method
+                    }
+                }
+            }
+            val (classDef, method) = candidates.singleOrNull()
+                ?: candidates.singleOrNull { (_, method) ->
+                    method.constructions().map { it.id }.containsAll(listOf(10, 15))
+                }
+                ?: return null
+            return mutableClassDefBy(classDef).methods.first { it.signature() == method.signature() }
+        }
+
+        /** Methods the container setup may be, for the error when it is not found. */
+        fun describePanelContainerCandidates(): String {
+            val usesBehavior = mutableListOf<Method>()
+            val usesFlag = mutableListOf<Method>()
+            classDefForEach { classDef ->
+                classDef.methods.forEach { method ->
+                    if (method.usesType(ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS)) usesBehavior += method
+                    if (method.returnType == "V" && method.implementation?.instructions?.any {
+                            (it as? WideLiteralInstruction)?.wideLiteral == 45400535L
+                        } == true
+                    ) usesFlag += method
+                }
+            }
+            fun List<Method>.describe() = take(12).joinToString("; ") { method ->
+                method.signature() + method.constructions().joinToString(prefix = " [", postfix = "]") {
+                    "new ${it.type}(${it.id})->${it.use}"
+                }
+            }
+            return "Methods using EngagementPanelSizeBehavior (${usesBehavior.size}): ${usesBehavior.describe()}. " +
+                    "Methods with flag 45400535 (${usesFlag.size}): ${usesFlag.describe()}"
+        }
+
+        // Everything is looked up before any change, so a version this patch does not fit is
+        // left unchanged, and the error names every part that was not found at once.
+        val containerSetup = EngagementPanelContainerSetupFingerprint.methodOrNull
+            ?.takeIf { it.hasMapAndCombine() }
+            ?: findPanelContainerSetup()
+        val missing = listOf(
+            "ShortsSidePanelEligibility" to ShortsSidePanelEligibilityFingerprint,
+            "EngagementPanelOrientation" to EngagementPanelOrientationFingerprint,
+            "ShortsPlayerPanelLayout" to ShortsPlayerPanelLayoutFingerprint,
+            "EngagementPanelSideStream" to EngagementPanelSideStreamFingerprint,
+            "EngagementPanelCorners" to EngagementPanelCornersFingerprint,
+            "EngagementPanelSizeSelect" to EngagementPanelSizeSelectFingerprint,
+            "EngagementPanelLayout" to EngagementPanelLayoutFingerprint,
+            "EngagementPanelCornerStyle" to EngagementPanelCornerStyleFingerprint,
+            "EngagementPanelAnimateStream" to EngagementPanelAnimateStreamFingerprint,
+            "EngagementPanelSlide" to EngagementPanelSlideFingerprint,
+            "ShortsIsLandscape" to ShortsIsLandscapeFingerprint,
+        ).filter { (_, fingerprint) -> fingerprint.matchOrNull() == null }.map { it.first }
+        if (containerSetup == null || missing.isNotEmpty()) {
+            throw PatchException(
+                "Not found: " + (missing + listOfNotNull("EngagementPanelContainerSetup".takeIf { containerSetup == null }))
+                    .joinToString() +
+                    (if (containerSetup == null) ". " + describePanelContainerCandidates() else "")
+            )
+        }
+
+        // The size helper that the side stream calls (in the same class).
+        val sizeHelper = EngagementPanelSideStreamFingerprint.let { fingerprint ->
+            val helper = fingerprint.method.implementation!!.instructions
+                .filter { it.opcode == Opcode.INVOKE_STATIC }
+                .map { (it as ReferenceInstruction).reference as MethodReference }
+                .first { it.definingClass == fingerprint.method.definingClass }
+            fingerprint.classDef.methods.singleMethod("Engagement panel size helper") { method ->
+                method.name == helper.name &&
+                        method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
+            }
+        }
+        // The `new X(id)` instances replaced below, checked before anything is changed.
+        listOf(
+            Triple(containerSetup, 15, InstanceRole.COMBINE),
+            Triple(containerSetup, 10, InstanceRole.MAP),
+            Triple(sizeHelper, 11, InstanceRole.COMBINE),
+            Triple(EngagementPanelSideStreamFingerprint.method, 16, InstanceRole.MAP),
+        ).forEach { (method, id, role) -> method.findConstruction(id, role) }
 
         // 1. Shorts side panel eligibility: the landscape check.
         ShortsSidePanelEligibilityFingerprint.let {
@@ -85,15 +178,17 @@ val shortsSidePanelPatch = patch(
         //    the Shorts panel is placed beside the video in portrait on large screens too. It
         //    runs for every panel, so other panels (posts, regular videos) keep their layout.
         val containerCombinerCall = wrapConstructedInstance(
-            EngagementPanelContainerSetupFingerprint.method,
+            containerSetup,
             15,
+            InstanceRole.COMBINE,
             "wrapPanelContainerCombiner"
         )
         // Its "landscape" input (`new X(10)`) reports large screens as landscape, so it changes
         // (and the combiner runs again) when the device is folded or unfolded.
         val containerMapCall = wrapConstructedInstance(
-            EngagementPanelContainerSetupFingerprint.method,
+            containerSetup,
             10,
+            InstanceRole.MAP,
             "replacePanelLandscapeMapper"
         )
 
@@ -101,17 +196,9 @@ val shortsSidePanelPatch = patch(
         //    size or the bottom size. The combiner (`new X(11)`) in the helper called by the
         //    side stream is wrapped the same way.
         val sizeMapCall = EngagementPanelSideStreamFingerprint.let { fingerprint ->
-            val helper = fingerprint.method.implementation!!.instructions
-                .filter { it.opcode == Opcode.INVOKE_STATIC }
-                .map { (it as ReferenceInstruction).reference as MethodReference }
-                .first { it.definingClass == fingerprint.method.definingClass }
-            val helperMethod = fingerprint.classDef.methods.singleMethod("Engagement panel size helper") { method ->
-                method.name == helper.name &&
-                        method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
-            }
-            wrapConstructedInstance(helperMethod, 11, "wrapPanelSizeCombiner")
+            wrapConstructedInstance(sizeHelper, 11, InstanceRole.COMBINE, "wrapPanelSizeCombiner")
             // Same for its "landscape" input (`new X(16)` in the side stream itself).
-            wrapConstructedInstance(fingerprint.method, 16, "replacePanelSizeLandscapeMapper")
+            wrapConstructedInstance(fingerprint.method, 16, InstanceRole.MAP, "replacePanelSizeLandscapeMapper")
         }
 
         // The extension builds its own map functions and combiners with reflection. Their
@@ -392,36 +479,105 @@ private class InstanceUse(
     val parameterType: String
 )
 
+/** How a `new X(id)` instance is used by the call right after its constructor. */
+private enum class InstanceRole {
+    /** stream.map(function): the only parameter of a virtual call that returns a value. */
+    MAP,
+
+    /** combine(stream, stream, combiner): the last of two or more parameters. */
+    COMBINE,
+
+    OTHER
+}
+
+/** A `new X(id)` instance (X(int) is a switch-based function class) and the call that uses it. */
+private class Construction(
+    /** Index of the constructor call. */
+    val index: Int,
+    val type: String,
+    val id: Int?,
+    val role: InstanceRole,
+    /** The call that uses the instance, for error messages. */
+    val use: String
+)
+
+private fun Instruction.invokeRegisters(): List<Int>? = when (this) {
+    is FiveRegisterInstruction -> listOf(registerC, registerD, registerE, registerF, registerG).take(registerCount)
+    is RegisterRangeInstruction -> (startRegister until startRegister + registerCount).toList()
+    else -> null
+}
+
+private fun Method.constructions(): List<Construction> {
+    val instructions = implementation?.instructions?.toList() ?: return emptyList()
+    return instructions.indices.mapNotNull { index ->
+        val instruction = instructions[index]
+        if (instruction.opcode != Opcode.INVOKE_DIRECT) return@mapNotNull null
+        val reference = (instruction as ReferenceInstruction).reference as MethodReference
+        if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) {
+            return@mapNotNull null
+        }
+        val register = instruction.invokeRegisters()!!.first()
+        val id = (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral
+        val user = instructions.getOrNull(index + 1)
+        val userReference = (user as? ReferenceInstruction)?.reference as? MethodReference
+        val userRegisters = user?.invokeRegisters()
+        var role = InstanceRole.OTHER
+        var use = "?"
+        if (user != null && userReference != null && userRegisters != null) {
+            val isStatic = user.opcode == Opcode.INVOKE_STATIC || user.opcode == Opcode.INVOKE_STATIC_RANGE
+            val position = userRegisters.indexOf(register) - (if (isStatic) 0 else 1)
+            val parameterCount = userReference.parameterTypes.size
+            role = when {
+                !isStatic && parameterCount == 1 && position == 0 && userReference.returnType != "V" -> InstanceRole.MAP
+                parameterCount >= 2 && position == parameterCount - 1 -> InstanceRole.COMBINE
+                else -> InstanceRole.OTHER
+            }
+            use = "${userReference.name}/$parameterCount"
+        }
+        Construction(index, reference.definingClass, id, role, use)
+    }
+}
+
+private fun Method.hasMapAndCombine() = constructions().let { constructions ->
+    constructions.any { it.role == InstanceRole.MAP } && constructions.any { it.role == InstanceRole.COMBINE }
+}
+
 /**
- * Replaces the instance made by `new X(id)` (X(int) is a switch-based function class) in the
- * method with the result of the extension method, right after its constructor.
+ * The `new X(id)` instance in the method. Its id is preferred when the instance is used as
+ * [role]; ids change between app versions, so otherwise the only instance used as [role] is taken.
  */
-private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMethod: String): InstanceUse {
+private fun Method.findConstruction(id: Int, role: InstanceRole, extensionMethod: String = ""): Construction {
+    val constructions = constructions()
+    val byId = constructions.firstOrNull { it.id == id }
+    val byRole = constructions.filter { it.role == role }
+    return byId?.takeIf { it.role == role }
+        ?: byRole.singleOrNull()
+        ?: byId
+        ?: throw PatchException(
+            "$extensionMethod: new X($id) used as $role not found in ${signature()}. Found: " +
+                    constructions.joinToString { "new ${it.type}(${it.id})->${it.use} ${it.role}" }
+        )
+}
+
+/**
+ * Replaces the instance made by `new X(id)` in the method with the result of the extension
+ * method, right after its constructor.
+ */
+private fun wrapConstructedInstance(
+    method: MutableMethod,
+    id: Int,
+    role: InstanceRole,
+    extensionMethod: String
+): InstanceUse {
     method.apply {
         val instructions = implementation!!.instructions.toList()
-        val constructorIndexes = instructions.indices.filter { index ->
-            val instruction = instructions[index]
-            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
-            val reference = (instruction as ReferenceInstruction).reference as MethodReference
-            reference.name == "<init>" && reference.parameterTypes.map { it.toString() } == listOf("I")
-        }
-        val constructorIndex = constructorIndexes.firstOrNull { index ->
-            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
-        } ?: throw PatchException(
-            "$extensionMethod: new X($id) not found in ${signature()}. Found: " +
-                    constructorIndexes.joinToString { index ->
-                        val literal = (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral
-                        val type = ((instructions[index] as ReferenceInstruction).reference as MethodReference).definingClass
-                        "new $type($literal)"
-                    }
-        )
-        val register = (instructions[constructorIndex] as FiveRegisterInstruction).registerC
+        val constructorIndex = findConstruction(id, role, extensionMethod).index
+        val register = instructions[constructorIndex].invokeRegisters()!!.first()
         // Type expected by the instruction that uses the instance.
-        val user = instructions[constructorIndex + 1] as FiveRegisterInstruction
+        val user = instructions[constructorIndex + 1]
         val userReference = (user as ReferenceInstruction).reference as MethodReference
-        val userRegisters = listOf(user.registerC, user.registerD, user.registerE, user.registerF, user.registerG)
-            .take(user.registerCount)
-        val isStatic = user.opcode == Opcode.INVOKE_STATIC
+        val userRegisters = user.invokeRegisters()!!
+        val isStatic = user.opcode == Opcode.INVOKE_STATIC || user.opcode == Opcode.INVOKE_STATIC_RANGE
         val position = userRegisters.indexOf(register) - (if (isStatic) 0 else 1)
         val type = userReference.parameterTypes[position].toString()
         addInstructions(
