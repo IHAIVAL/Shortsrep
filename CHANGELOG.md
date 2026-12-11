@@ -1,3 +1,9 @@
+## [1.16.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.2...v1.16.3) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* find the engagement panel layout, size and animation on YouTube 21.35.448 ([a8d9258](https://github.com/IHAIVAL/Shortsrep/commit/a8d9258c83e3487713dc9e8fabc5412a37d9a45a))
+
 ## [1.16.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.1...v1.16.2) (2026-12-11)
 
 ### 🐛 Bug Fixes
