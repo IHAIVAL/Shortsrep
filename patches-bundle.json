@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-03T09:35:43",
-  "description": "## [1.14.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.13.14...v1.14.0) (2026-12-03)\n\n### ✨ New Features\n\n* swipe to the next Short with the side panel open ([8182260](https://github.com/IHAIVAL/Shortsrep/commit/8182260dd425ba756436ae1431338c76680227c8))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.14.0/patches-1.14.0.mpp",
+  "created_at": "2026-12-11T05:37:48",
+  "description": "## [1.16.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.15.0...v1.16.0) (2026-12-11)\n\n### ✨ New Features\n\n* add the Shorts screenshot button to the Morphe Shorts action buttons ([d1c1734](https://github.com/IHAIVAL/Shortsrep/commit/d1c1734679067612c1beefeb5a97c6102f5b7277))\n\n### 🐛 Bug Fixes\n\n* find the obfuscated YouTube names while patching and list newer YouTube versions ([50d8eb0](https://github.com/IHAIVAL/Shortsrep/commit/50d8eb08d1b9c0bdb38c4a733eb264c2acf7f034))\n* match the panel container without an obfuscated method name and explain match failures ([cef82ec](https://github.com/IHAIVAL/Shortsrep/commit/cef82ec860b18b31a3c13bf1153ad0c5ec3ae32b))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.16.0/patches-1.16.0.mpp",
   "signature_download_url": "",
-  "version": "1.14.0"
+  "version": "1.16.0"
 }
