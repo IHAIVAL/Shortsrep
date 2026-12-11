@@ -1,3 +1,9 @@
+## [1.16.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.0...v1.16.1) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* find the Shorts side panel container setup on YouTube 21.35.448 ([af19afc](https://github.com/IHAIVAL/Shortsrep/commit/af19afc27a1637be2e148655593934977d9956bc))
+
 ## [1.16.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.15.0...v1.16.0) (2026-12-11)
 
 ### ✨ New Features
