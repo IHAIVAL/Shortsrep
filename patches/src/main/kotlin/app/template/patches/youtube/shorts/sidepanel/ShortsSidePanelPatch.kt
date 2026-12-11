@@ -235,6 +235,7 @@ val shortsSidePanelPatch = patch(
                     check-cast v$register, $returnType
                 """
             )
+            setObfuscatedName(names, "shortsSideStreamType", returnType)
         }
 
         // 4. Engagement panel container: combines "landscape" with the panel and places the
@@ -245,7 +246,9 @@ val shortsSidePanelPatch = patch(
             containerSetup,
             15,
             InstanceRole.COMBINE,
-            "wrapPanelContainerCombiner"
+            "wrapPanelContainerCombiner",
+            names,
+            "containerCombinerType"
         )
         // Its "landscape" input (`new X(10)`) reports large screens as landscape, so it changes
         // (and the combiner runs again) when the device is folded or unfolded.
@@ -253,16 +256,20 @@ val shortsSidePanelPatch = patch(
             containerSetup,
             10,
             InstanceRole.MAP,
-            "replacePanelLandscapeMapper"
+            "replacePanelLandscapeMapper",
+            names,
+            "containerMapperType"
         )
 
         // 5. Engagement panel size: combines "landscape" with the panel content to pick the side
         //    size or the bottom size. The combiner (`new X(11)`) in the helper called by the
         //    side stream is wrapped the same way.
         val sizeMapCall = EngagementPanelSideStreamFingerprint.let { fingerprint ->
-            wrapConstructedInstance(sizeHelper, 11, InstanceRole.COMBINE, "wrapPanelSizeCombiner")
+            wrapConstructedInstance(sizeHelper, 11, InstanceRole.COMBINE, "wrapPanelSizeCombiner", names, "sizeCombinerType")
             // Same for its "landscape" input (`new X(16)` in the side stream itself).
-            wrapConstructedInstance(fingerprint.method, 16, InstanceRole.MAP, "replacePanelSizeLandscapeMapper")
+            wrapConstructedInstance(
+                fingerprint.method, 16, InstanceRole.MAP, "replacePanelSizeLandscapeMapper", names, "sizeMapperType"
+            )
         }
 
         // The extension builds its own map functions and combiners with reflection. Their
@@ -373,6 +380,7 @@ val shortsSidePanelPatch = patch(
                         check-cast v$register, $functionType
                     """
                 )
+                setObfuscatedName(names, "sideSizeType", functionType.toString())
             }
         }
 
@@ -422,6 +430,7 @@ val shortsSidePanelPatch = patch(
         //    type) are wrapped to report landscape on large screens in portrait.
         animateStream?.apply {
             val streamType = returnType
+            setObfuscatedName(names, "animationStreamType", streamType)
             val shareIndexes = configShareIndexes()
             shareIndexes.asReversed().forEach { index ->
                 val register = getInstruction<OneRegisterInstruction>(index + 1).registerA
@@ -678,7 +687,10 @@ private fun wrapConstructedInstance(
     method: MutableMethod,
     id: Int,
     role: InstanceRole,
-    extensionMethod: String
+    extensionMethod: String,
+    names: MutableClass,
+    /** [OBFUSCATED_NAMES_CLASS] method that tells the extension the type this site expects. */
+    typeNameMethod: String
 ): InstanceUse {
     method.apply {
         val instructions = implementation!!.instructions.toList()
@@ -699,6 +711,7 @@ private fun wrapConstructedInstance(
                 check-cast v$register, $type
             """
         )
+        setObfuscatedName(names, typeNameMethod, type)
         return InstanceUse(userReference, type)
     }
 }

@@ -108,6 +108,33 @@ public final class ManhatanSettings {
     }
 
     /**
+     * The interface the call site expects ({@code typeName}), when a proxy can stand in for the
+     * app's instance there: it must be an interface that the app's instance implements. Otherwise
+     * null, and the app's instance is kept, so the app never gets an object of the wrong type.
+     */
+    private static Class<?> proxyType(String typeName, Object original) {
+        try {
+            if (typeName == null || typeName.isEmpty()) return null;
+            Class<?> type = Class.forName(typeName);
+            if (!type.isInterface()) return null;
+            if (original != null && !type.isInstance(original)) return null;
+            return type;
+        } catch (Throwable ex) {
+            return null;
+        }
+    }
+
+    /** Whether {@code value} fits the type the call site expects ({@code typeName}), if known. */
+    private static boolean fitsType(String typeName, Object value) {
+        try {
+            if (typeName == null || typeName.isEmpty()) return true;
+            return Class.forName(typeName).isInstance(value);
+        } catch (Throwable ex) {
+            return false;
+        }
+    }
+
+    /**
      * Injection point. Wraps the stream that tells the Shorts player whether engagement panels
      * open beside the player (true) or below it (false). The player shrinks its width by the
      * panel width when true. Large screens report true in portrait too.
@@ -134,6 +161,11 @@ public final class ManhatanSettings {
                         return overrideShortsSideFlag(args[0]);
                     });
             Object wrapped = map.invoke(stream, function);
+            if (!fitsType(ObfuscatedNames.shortsSideStreamType(), wrapped)) {
+                shortsSideStreamState = "skipped: " + wrapped.getClass().getName() + " is not "
+                        + ObfuscatedNames.shortsSideStreamType();
+                return stream;
+            }
             shortsSideStreamState = "wrapped";
             return wrapped;
         } catch (Throwable ex) {
@@ -181,6 +213,11 @@ public final class ManhatanSettings {
                         return value;
                     });
             Object wrapped = map.invoke(stream, function);
+            if (!fitsType(ObfuscatedNames.animationStreamType(), wrapped)) {
+                animationConfigState = "skipped: " + wrapped.getClass().getName() + " is not "
+                        + ObfuscatedNames.animationStreamType();
+                return stream;
+            }
             animationConfigState = "wrapped";
             return wrapped;
         } catch (Throwable ex) {
@@ -196,7 +233,7 @@ public final class ManhatanSettings {
      * true, and at the bottom otherwise. Large screens map to true in portrait too.
      */
     public static Object replacePanelLandscapeMapper(Object original) {
-        return replaceLandscapeMapper(original, CONTAINER_MAPPER);
+        return replaceLandscapeMapper(original, CONTAINER_MAPPER, ObfuscatedNames.containerMapperType());
     }
 
     /**
@@ -205,7 +242,7 @@ public final class ManhatanSettings {
      * the bottom size (0, height).
      */
     public static Object replacePanelSizeLandscapeMapper(Object original) {
-        return replaceLandscapeMapper(original, SIZE_MAPPER);
+        return replaceLandscapeMapper(original, SIZE_MAPPER, ObfuscatedNames.sizeMapperType());
     }
 
     static final class MapperState {
@@ -226,9 +263,13 @@ public final class ManhatanSettings {
     static final MapperState CONTAINER_MAPPER = new MapperState("panel landscape function");
     static final MapperState SIZE_MAPPER = new MapperState("panel size landscape function");
 
-    private static Object replaceLandscapeMapper(Object original, MapperState mapperState) {
+    private static Object replaceLandscapeMapper(Object original, MapperState mapperState, String typeName) {
         try {
-            Class<?> functionInterface = Class.forName(ObfuscatedNames.functionInterface());
+            Class<?> functionInterface = proxyType(typeName, original);
+            if (functionInterface == null) {
+                mapperState.state = "skipped: " + typeName;
+                return original;
+            }
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -307,7 +348,11 @@ public final class ManhatanSettings {
      */
     public static Object replaceSideSizeMapper(Object original) {
         try {
-            Class<?> functionInterface = Class.forName(ObfuscatedNames.functionInterface());
+            Class<?> functionInterface = proxyType(ObfuscatedNames.sideSizeType(), original);
+            if (functionInterface == null) {
+                sideWidthState = "skipped: " + ObfuscatedNames.sideSizeType();
+                return original;
+            }
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -558,17 +603,21 @@ public final class ManhatanSettings {
      * true, so the panel is laid out beside the video. Other panels keep the original value.
      */
     public static Object wrapPanelContainerCombiner(Object original) {
-        return wrapLandscapeCombiner(original, CONTAINER_COMBINER);
+        return wrapLandscapeCombiner(original, CONTAINER_COMBINER, ObfuscatedNames.containerCombinerType());
     }
 
     /** Injection point. Same as {@link #wrapPanelContainerCombiner}, for the panel size. */
     public static Object wrapPanelSizeCombiner(Object original) {
-        return wrapLandscapeCombiner(original, SIZE_COMBINER);
+        return wrapLandscapeCombiner(original, SIZE_COMBINER, ObfuscatedNames.sizeCombinerType());
     }
 
-    private static Object wrapLandscapeCombiner(Object original, MapperState combinerState) {
+    private static Object wrapLandscapeCombiner(Object original, MapperState combinerState, String typeName) {
         try {
-            Class<?> combinerInterface = Class.forName(ObfuscatedNames.combinerInterface());
+            Class<?> combinerInterface = proxyType(typeName, original);
+            if (combinerInterface == null) {
+                combinerState.state = "skipped: " + typeName;
+                return original;
+            }
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     combinerInterface.getClassLoader(),
                     new Class<?>[]{combinerInterface},

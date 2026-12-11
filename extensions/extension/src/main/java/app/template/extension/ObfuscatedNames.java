@@ -41,4 +41,43 @@ public final class ObfuscatedNames {
     public static String playerMarginMethod() {
         return "d";
     }
+
+    // Types each call site expects for the instance the patch replaces there. A proxy can only
+    // stand in for an interface that the app's own instance implements; otherwise the app's
+    // instance is kept. Empty when the site was not patched.
+
+    /** Function type of the engagement panel container's "landscape" map. */
+    public static String containerMapperType() {
+        return "";
+    }
+
+    /** Combiner type of the engagement panel container. */
+    public static String containerCombinerType() {
+        return "";
+    }
+
+    /** Function type of the panel size "landscape" map. */
+    public static String sizeMapperType() {
+        return "";
+    }
+
+    /** Combiner type of the panel size helper. */
+    public static String sizeCombinerType() {
+        return "";
+    }
+
+    /** Function type of the side size map. */
+    public static String sideSizeType() {
+        return "";
+    }
+
+    /** Stream type returned by the Shorts side panel stream getter. */
+    public static String shortsSideStreamType() {
+        return "";
+    }
+
+    /** Stream type of the panel animation configuration stream. */
+    public static String animationStreamType() {
+        return "";
+    }
 }
