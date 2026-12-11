@@ -1,3 +1,14 @@
+## [1.16.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.15.0...v1.16.0) (2026-12-11)
+
+### ✨ New Features
+
+* add the Shorts screenshot button to the Morphe Shorts action buttons ([d1c1734](https://github.com/IHAIVAL/Shortsrep/commit/d1c1734679067612c1beefeb5a97c6102f5b7277))
+
+### 🐛 Bug Fixes
+
+* find the obfuscated YouTube names while patching and list newer YouTube versions ([50d8eb0](https://github.com/IHAIVAL/Shortsrep/commit/50d8eb08d1b9c0bdb38c4a733eb264c2acf7f034))
+* match the panel container without an obfuscated method name and explain match failures ([cef82ec](https://github.com/IHAIVAL/Shortsrep/commit/cef82ec860b18b31a3c13bf1153ad0c5ec3ae32b))
+
 ## [1.15.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.14.0...v1.15.0) (2026-12-04)
 
 ### ✨ New Features
