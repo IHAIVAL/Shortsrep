@@ -3,12 +3,16 @@ package app.template.patches.youtube.shorts.sidepanel
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -30,6 +34,9 @@ val shortsSidePanelPatch = patch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Extension class whose methods return the obfuscated names the extension needs.
+        val names = mutableClassDefBy(OBFUSCATED_NAMES_CLASS)
+
         // 1. Shorts side panel eligibility: the landscape check.
         ShortsSidePanelEligibilityFingerprint.let {
             it.method.apply {
@@ -57,7 +64,7 @@ val shortsSidePanelPatch = patch(
 
         // 3. Shorts player: stream of "panels open beside the player". The getter only reads
         //    a field of a field and returns it: iget-object, iget-object, return-object.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts side panel stream getter") { method ->
             method.parameters.isEmpty() && method.implementation?.instructions?.map { it.opcode } ==
                     listOf(Opcode.IGET_OBJECT, Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT)
         }.apply {
@@ -77,14 +84,14 @@ val shortsSidePanelPatch = patch(
         //    panel beside the content when it is true. The combiner (`new X(15)`) is wrapped so
         //    the Shorts panel is placed beside the video in portrait on large screens too. It
         //    runs for every panel, so other panels (posts, regular videos) keep their layout.
-        wrapConstructedInstance(
+        val containerCombinerCall = wrapConstructedInstance(
             EngagementPanelContainerSetupFingerprint.method,
             15,
             "wrapPanelContainerCombiner"
         )
         // Its "landscape" input (`new X(10)`) reports large screens as landscape, so it changes
         // (and the combiner runs again) when the device is folded or unfolded.
-        wrapConstructedInstance(
+        val containerMapCall = wrapConstructedInstance(
             EngagementPanelContainerSetupFingerprint.method,
             10,
             "replacePanelLandscapeMapper"
@@ -93,12 +100,12 @@ val shortsSidePanelPatch = patch(
         // 5. Engagement panel size: combines "landscape" with the panel content to pick the side
         //    size or the bottom size. The combiner (`new X(11)`) in the helper called by the
         //    side stream is wrapped the same way.
-        EngagementPanelSideStreamFingerprint.let { fingerprint ->
+        val sizeMapCall = EngagementPanelSideStreamFingerprint.let { fingerprint ->
             val helper = fingerprint.method.implementation!!.instructions
                 .filter { it.opcode == Opcode.INVOKE_STATIC }
                 .map { (it as ReferenceInstruction).reference as MethodReference }
                 .first { it.definingClass == fingerprint.method.definingClass }
-            val helperMethod = fingerprint.classDef.methods.single { method ->
+            val helperMethod = fingerprint.classDef.methods.singleMethod("Engagement panel size helper") { method ->
                 method.name == helper.name &&
                         method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
             }
@@ -106,6 +113,17 @@ val shortsSidePanelPatch = patch(
             // Same for its "landscape" input (`new X(16)` in the side stream itself).
             wrapConstructedInstance(fingerprint.method, 16, "replacePanelSizeLandscapeMapper")
         }
+
+        // The extension builds its own map functions and combiners with reflection. Their
+        // obfuscated names change with every app version, so they are taken from the calls
+        // that use the instances replaced above: stream.map(function) and
+        // combine(stream, stream, combiner).
+        listOf(containerMapCall, sizeMapCall).firstOrNull { it.reference.parameterTypes.size == 1 }?.let { call ->
+            setObfuscatedName(names, "streamClass", call.reference.definingClass)
+            setObfuscatedName(names, "streamMapMethod", call.reference.name, isType = false)
+            setObfuscatedName(names, "functionInterface", call.parameterType)
+        }
+        setObfuscatedName(names, "combinerInterface", containerCombinerCall.parameterType)
 
         // Shorts player view, to tell when a panel belongs to Shorts.
         ShortsPlayerPanelLayoutFingerprint.method.addInstructions(
@@ -116,7 +134,7 @@ val shortsSidePanelPatch = patch(
         //     The current page (overlay with the progress bar, title and buttons) gets the same
         //     margin in its own setter (one object parameter); each margin spec applied there is
         //     mirrored too, using the margin it was built with.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts page margin setter") { method ->
             method.parameterTypes.size == 1 && method.parameterTypes.first().toString().let {
                 it.startsWith("L") && !it.startsWith("Landroid/") && !it.startsWith("Ljava/")
             } && method.returnType == "V" &&
@@ -164,7 +182,7 @@ val shortsSidePanelPatch = patch(
 
         // Shorts player top margin: kept below the status bar on large screens in portrait.
         // The setter applies the margin to the player and the current page (layout spec 4).
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts player top margin setter") { method ->
             method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
                     method.implementation?.instructions?.let { instructions ->
                         instructions.any {
@@ -177,13 +195,16 @@ val shortsSidePanelPatch = patch(
                             it.opcode == Opcode.CONST_4 && (it as NarrowLiteralInstruction).narrowLiteral == 4
                         }
                     } == true
-        }.addInstructions(
-            0,
-            """
-                invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->adjustPlayerTopMargin(I)I
-                move-result p1
-            """
-        )
+        }.apply {
+            addInstructions(
+                0,
+                """
+                    invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->adjustPlayerTopMargin(I)I
+                    move-result p1
+                """
+            )
+            setObfuscatedName(names, "playerTopMarginMethod", name, isType = false)
+        }
 
         // 6. Engagement panel side size: the function that makes size(width, 0) from the side
         //    width. Created as `new F(19)` with the id in a register set at the method start.
@@ -304,7 +325,7 @@ val shortsSidePanelPatch = patch(
 
         //     ... and the Shorts player gets its margin on the start instead of the end. The
         //     player margin setter applies a FrameLayout gravity, then a margin.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts player margin setter") { method ->
             method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
                     method.implementation?.instructions?.any { instruction ->
                         instruction.opcode == Opcode.CONST_CLASS &&
@@ -324,6 +345,9 @@ val shortsSidePanelPatch = patch(
                 applyIndex + 1,
                 "invoke-static { v$playerRegister, p1 }, $EXTENSION_SETTINGS_CLASS->mirrorPlayerMargin(Landroid/view/View;I)V"
             )
+            // Remembered, so the extension can apply the same margin again.
+            addInstructions(0, "invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->recordPlayerMargin(I)V")
+            setObfuscatedName(names, "playerMarginMethod", name, isType = false)
         }
 
         // 11. Shorts layout landscape check. Replaced by the extension.
@@ -338,20 +362,59 @@ val shortsSidePanelPatch = patch(
     }
 }
 
+private const val OBFUSCATED_NAMES_CLASS = "Lapp/template/extension/ObfuscatedNames;"
+
+/**
+ * Makes the extension method [method] of [names] ([OBFUSCATED_NAMES_CLASS]) return [value], the name
+ * found in the app that is being patched. A type descriptor (`Lfoo/Bar;`) is turned into the
+ * class name that `Class.forName` takes.
+ */
+private fun setObfuscatedName(names: MutableClass, method: String, value: String, isType: Boolean = true) {
+    val name = if (isType) {
+        check(value.startsWith("L") && value.endsWith(";")) { "Not a class type: $value" }
+        value.substring(1, value.length - 1).replace('/', '.')
+    } else {
+        value
+    }
+    names.methods.single { it.name == method }.addInstructions(
+        0,
+        """
+            const-string v0, "$name"
+            return-object v0
+        """
+    )
+}
+
+/** The call that uses an instance replaced by [wrapConstructedInstance]. */
+private class InstanceUse(
+    val reference: MethodReference,
+    /** Type of the parameter the instance is passed as. */
+    val parameterType: String
+)
+
 /**
  * Replaces the instance made by `new X(id)` (X(int) is a switch-based function class) in the
  * method with the result of the extension method, right after its constructor.
  */
-private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMethod: String) {
+private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMethod: String): InstanceUse {
     method.apply {
         val instructions = implementation!!.instructions.toList()
-        val constructorIndex = instructions.indices.first { index ->
+        val constructorIndexes = instructions.indices.filter { index ->
             val instruction = instructions[index]
-            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
             val reference = (instruction as ReferenceInstruction).reference as MethodReference
-            if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) return@first false
-            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
+            reference.name == "<init>" && reference.parameterTypes.map { it.toString() } == listOf("I")
         }
+        val constructorIndex = constructorIndexes.firstOrNull { index ->
+            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
+        } ?: throw PatchException(
+            "$extensionMethod: new X($id) not found in ${signature()}. Found: " +
+                    constructorIndexes.joinToString { index ->
+                        val literal = (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral
+                        val type = ((instructions[index] as ReferenceInstruction).reference as MethodReference).definingClass
+                        "new $type($literal)"
+                    }
+        )
         val register = (instructions[constructorIndex] as FiveRegisterInstruction).registerC
         // Type expected by the instruction that uses the instance.
         val user = instructions[constructorIndex + 1] as FiveRegisterInstruction
@@ -369,5 +432,21 @@ private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMet
                 check-cast v$register, $type
             """
         )
+        return InstanceUse(userReference, type)
     }
+}
+
+private fun Method.signature() =
+    "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+
+/** The single method matching [predicate], or an error that names [description] and what was found. */
+private fun <T : Method> Iterable<T>.singleMethod(description: String, predicate: (T) -> Boolean): T {
+    val matches = filter(predicate)
+    if (matches.size != 1) {
+        throw PatchException(
+            "$description: expected 1 method, found ${matches.size}" +
+                    matches.joinToString(prefix = if (matches.isEmpty()) "" else ": ") { it.signature() }
+        )
+    }
+    return matches.single()
 }

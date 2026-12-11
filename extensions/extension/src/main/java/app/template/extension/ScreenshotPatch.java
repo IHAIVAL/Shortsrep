@@ -45,7 +45,8 @@ import java.util.function.Consumer;
  * Saves the current video frame, without any UI, to Pictures/&lt;folder&gt;.
  * <p>
  * Regular videos: a button in the Morphe player overlay button row, added with the Morphe add-on API.
- * Shorts: a button at the top of the right action column.
+ * Shorts: a button at the top of the right action column. With the Morphe "Shorts action buttons"
+ * patch it is one of its buttons (with clear screen and download), otherwise a floating button.
  */
 @SuppressWarnings("unused")
 public final class ScreenshotPatch {
@@ -85,11 +86,24 @@ public final class ScreenshotPatch {
     /** If the overlay button row of Morphe is used for regular videos. */
     private static boolean overlayApiRegistered;
 
+    /** Morphe Shorts action buttons: the extension class and its button type. */
+    private static final String MORPHE_SHORTS_ACTION_BUTTONS =
+            "app.morphe.extension.youtube.patches.ShortsActionButtonsPatch";
+    private static final String MORPHE_SHORTS_ACTION_BUTTON = MORPHE_SHORTS_ACTION_BUTTONS + "$ActionButton";
+    /** Morphe string "Save frame", translated by Morphe. Used as the label of the action button. */
+    private static final String ACTION_BUTTON_LABEL_KEY = "morphe_hold_gesture_launcher_action_screenshot";
+
+    /** If the Shorts button was added to the Morphe Shorts action buttons, decided once. */
+    private static volatile Boolean usesMorpheActionButtons;
+
+    private static WeakReference<Activity> lastActivity = new WeakReference<>(null);
+
     /**
      * Injection point. Called at the start of MainActivity.onCreate.
      */
     public static void onActivityCreated(Activity activity) {
         try {
+            lastActivity = new WeakReference<>(activity);
             registerOverlayButton();
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
@@ -137,6 +151,120 @@ public final class ScreenshotPatch {
             }
         } catch (Throwable ex) {
             Log.e(TAG, "addOverlayButton failed", ex);
+        }
+    }
+
+    /**
+     * If the screenshot button was added to the Morphe Shorts action buttons during patching.
+     */
+    @SuppressWarnings("SameReturnValue")
+    public static boolean isShortsActionButtonHooked() {
+        return false; // Modified during patching.
+    }
+
+    /**
+     * If the Shorts button is one of the Morphe Shorts action buttons, so the floating button is
+     * not used for Shorts: the button was added during patching and the Morphe patch is included.
+     */
+    private static boolean usesMorpheActionButtons() {
+        Boolean uses = usesMorpheActionButtons;
+        if (uses == null) {
+            uses = false;
+            try {
+                uses = isShortsActionButtonHooked() && Boolean.TRUE.equals(
+                        Class.forName(MORPHE_SHORTS_ACTION_BUTTONS).getMethod("isPatchIncluded").invoke(null));
+            } catch (Throwable ex) {
+                Log.w(TAG, "Morphe Shorts action buttons not available", ex);
+            }
+            usesMorpheActionButtons = uses;
+        }
+        return uses;
+    }
+
+    /**
+     * Injection point. Called with the list of the Morphe Shorts action buttons when it is created.
+     * Returns the list with the screenshot button at the top. The button type is private, so it is
+     * made with reflection.
+     */
+    public static List<Object> addShortsActionButton(List<Object> buttons) {
+        try {
+            java.lang.reflect.Constructor<?> constructor = Class.forName(MORPHE_SHORTS_ACTION_BUTTON)
+                    .getDeclaredConstructor(String.class, String.class,
+                            java.util.function.BooleanSupplier.class, Runnable.class);
+            constructor.setAccessible(true);
+            Object button = constructor.newInstance(
+                    actionButtonIcon(),
+                    ACTION_BUTTON_LABEL_KEY,
+                    (java.util.function.BooleanSupplier) () ->
+                            ManhatanSettings.getBoolean(ManhatanSettings.SCREENSHOT_SHORTS, true),
+                    (Runnable) ScreenshotPatch::captureCurrentShort
+            );
+            List<Object> result = new ArrayList<>(buttons.size() + 1);
+            result.add(button);
+            result.addAll(buttons);
+            return result;
+        } catch (Throwable ex) {
+            Log.e(TAG, "Could not add the Shorts action button", ex);
+            // The floating button is used instead.
+            usesMorpheActionButtons = false;
+            return buttons;
+        }
+    }
+
+    /** Icon of the action button: the first of the camera icons that the app has. */
+    private static String actionButtonIcon() {
+        try {
+            Object context = Class.forName("app.morphe.extension.shared.Utils")
+                    .getMethod("getContext").invoke(null);
+            if (context instanceof android.content.Context) {
+                android.content.Context c = (android.content.Context) context;
+                for (String name : new String[]{SHORTS_ICON, PLAYER_ROW_ICON, OVERLAY_ICON}) {
+                    if (c.getResources().getIdentifier(name, "drawable", c.getPackageName()) != 0) {
+                        return name;
+                    }
+                }
+            }
+        } catch (Throwable ex) {
+            Log.w(TAG, "actionButtonIcon failure", ex);
+        }
+        return SHORTS_ICON;
+    }
+
+    /** Click of the Shorts action button: captures the Shorts player shown largest on screen. */
+    private static void captureCurrentShort() {
+        try {
+            Activity activity = lastActivity.get();
+            if (activity == null) return;
+            View decor = activity.getWindow().getDecorView();
+            List<View> players = new ArrayList<>();
+            collectShortsPlayers(decor, players);
+            View best = null;
+            long bestArea = 0;
+            Rect bestRect = new Rect();
+            Rect rect = new Rect();
+            for (View player : players) {
+                if (!player.isShown() || !player.getGlobalVisibleRect(rect)) continue;
+                long area = (long) rect.width() * rect.height();
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = player;
+                    bestRect.set(rect);
+                }
+            }
+            if (best == null) decor.getGlobalVisibleRect(bestRect);
+            capture(activity, decor, bestRect);
+        } catch (Exception ex) {
+            Log.e(TAG, "captureCurrentShort failed", ex);
+        }
+    }
+
+    private static void collectShortsPlayers(View view, List<View> out) {
+        if (SHORTS_PLAYER.equals(view.getClass().getName())) out.add(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                collectShortsPlayers(group.getChildAt(i), out);
+            }
         }
     }
 
@@ -329,6 +457,11 @@ public final class ScreenshotPatch {
                 return;
             }
             boolean isShorts = SHORTS_PLAYER.equals(player.getClass().getName());
+            if (isShorts && usesMorpheActionButtons()) {
+                // The button is one of the Morphe Shorts action buttons.
+                hideButton();
+                return;
+            }
             if (!ManhatanSettings.getBoolean(isShorts
                     ? ManhatanSettings.SCREENSHOT_SHORTS
                     : ManhatanSettings.SCREENSHOT_VIDEO, true)) {

@@ -101,9 +101,10 @@ internal object ShortsPlayerPanelLayoutFingerprint : Fingerprint(
 internal object EngagementPanelContainerSetupFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(
+        // Any method of the behavior: its method names are obfuscated and change between
+        // app versions (21.30.216: X).
         methodCall(
-            definingClass = "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;",
-            name = "X"
+            definingClass = "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;"
         ),
         literal(45400535L)
     )
