@@ -3,6 +3,7 @@ package app.template.patches.youtube.shorts.sidepanel
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -11,6 +12,7 @@ import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -62,7 +64,7 @@ val shortsSidePanelPatch = patch(
 
         // 3. Shorts player: stream of "panels open beside the player". The getter only reads
         //    a field of a field and returns it: iget-object, iget-object, return-object.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts side panel stream getter") { method ->
             method.parameters.isEmpty() && method.implementation?.instructions?.map { it.opcode } ==
                     listOf(Opcode.IGET_OBJECT, Opcode.IGET_OBJECT, Opcode.RETURN_OBJECT)
         }.apply {
@@ -103,7 +105,7 @@ val shortsSidePanelPatch = patch(
                 .filter { it.opcode == Opcode.INVOKE_STATIC }
                 .map { (it as ReferenceInstruction).reference as MethodReference }
                 .first { it.definingClass == fingerprint.method.definingClass }
-            val helperMethod = fingerprint.classDef.methods.single { method ->
+            val helperMethod = fingerprint.classDef.methods.singleMethod("Engagement panel size helper") { method ->
                 method.name == helper.name &&
                         method.parameterTypes.map { it.toString() } == helper.parameterTypes.map { it.toString() }
             }
@@ -132,7 +134,7 @@ val shortsSidePanelPatch = patch(
         //     The current page (overlay with the progress bar, title and buttons) gets the same
         //     margin in its own setter (one object parameter); each margin spec applied there is
         //     mirrored too, using the margin it was built with.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts page margin setter") { method ->
             method.parameterTypes.size == 1 && method.parameterTypes.first().toString().let {
                 it.startsWith("L") && !it.startsWith("Landroid/") && !it.startsWith("Ljava/")
             } && method.returnType == "V" &&
@@ -180,7 +182,7 @@ val shortsSidePanelPatch = patch(
 
         // Shorts player top margin: kept below the status bar on large screens in portrait.
         // The setter applies the margin to the player and the current page (layout spec 4).
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts player top margin setter") { method ->
             method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
                     method.implementation?.instructions?.let { instructions ->
                         instructions.any {
@@ -323,7 +325,7 @@ val shortsSidePanelPatch = patch(
 
         //     ... and the Shorts player gets its margin on the start instead of the end. The
         //     player margin setter applies a FrameLayout gravity, then a margin.
-        ShortsPlayerPanelLayoutFingerprint.classDef.methods.single { method ->
+        ShortsPlayerPanelLayoutFingerprint.classDef.methods.singleMethod("Shorts player margin setter") { method ->
             method.parameterTypes.map { it.toString() } == listOf("I") && method.returnType == "V" &&
                     method.implementation?.instructions?.any { instruction ->
                         instruction.opcode == Opcode.CONST_CLASS &&
@@ -397,13 +399,22 @@ private class InstanceUse(
 private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMethod: String): InstanceUse {
     method.apply {
         val instructions = implementation!!.instructions.toList()
-        val constructorIndex = instructions.indices.first { index ->
+        val constructorIndexes = instructions.indices.filter { index ->
             val instruction = instructions[index]
-            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
             val reference = (instruction as ReferenceInstruction).reference as MethodReference
-            if (reference.name != "<init>" || reference.parameterTypes.map { it.toString() } != listOf("I")) return@first false
-            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
+            reference.name == "<init>" && reference.parameterTypes.map { it.toString() } == listOf("I")
         }
+        val constructorIndex = constructorIndexes.firstOrNull { index ->
+            (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral == id
+        } ?: throw PatchException(
+            "$extensionMethod: new X($id) not found in ${signature()}. Found: " +
+                    constructorIndexes.joinToString { index ->
+                        val literal = (instructions.getOrNull(index - 1) as? NarrowLiteralInstruction)?.narrowLiteral
+                        val type = ((instructions[index] as ReferenceInstruction).reference as MethodReference).definingClass
+                        "new $type($literal)"
+                    }
+        )
         val register = (instructions[constructorIndex] as FiveRegisterInstruction).registerC
         // Type expected by the instruction that uses the instance.
         val user = instructions[constructorIndex + 1] as FiveRegisterInstruction
@@ -423,4 +434,19 @@ private fun wrapConstructedInstance(method: MutableMethod, id: Int, extensionMet
         )
         return InstanceUse(userReference, type)
     }
+}
+
+private fun Method.signature() =
+    "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+
+/** The single method matching [predicate], or an error that names [description] and what was found. */
+private fun <T : Method> Iterable<T>.singleMethod(description: String, predicate: (T) -> Boolean): T {
+    val matches = filter(predicate)
+    if (matches.size != 1) {
+        throw PatchException(
+            "$description: expected 1 method, found ${matches.size}" +
+                    matches.joinToString(prefix = if (matches.isEmpty()) "" else ": ") { it.signature() }
+        )
+    }
+    return matches.single()
 }
