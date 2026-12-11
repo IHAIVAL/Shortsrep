@@ -34,6 +34,30 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      # GitHub sometimes refuses semantic-release's git notes push with
+      # "remote rejected ... (failed)" and no reason (v1.15.0, v1.16.1). It runs after the
+      # release tag is pushed, so the release fails with its tag already made and is never
+      # published. A git wrapper on PATH retries that push; every other git command is unchanged.
+      - name: Retry the release notes push
+        run: |
+          wrapper_dir="$RUNNER_TEMP/git-retry"
+          mkdir -p "$wrapper_dir"
+          real_git="$(command -v git)"
+          cat > "$wrapper_dir/git" <<EOF
+          #!/usr/bin/env bash
+          if [ "\$1" = "push" ] && [[ "\$*" == *refs/notes/* ]]; then
+            for attempt in 1 2 3 4 5; do
+              "$real_git" "\$@" && exit 0
+              echo "git notes push failed (attempt \$attempt of 5)" >&2
+              sleep \$((attempt * 10))
+            done
+            exit 1
+          fi
+          exec "$real_git" "\$@"
+          EOF
+          chmod +x "$wrapper_dir/git"
+          echo "$wrapper_dir" >> "$GITHUB_PATH"
+
       # Semantic release runs its own Gradle build command.
       # Only dev and main branch will generate a release as specified by .releaserc
       - name: Release
