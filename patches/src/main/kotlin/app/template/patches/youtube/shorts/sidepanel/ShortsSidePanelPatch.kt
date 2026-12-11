@@ -12,6 +12,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
 import app.template.patches.youtube.settings.EXTENSION_SETTINGS_CLASS
 import app.template.patches.youtube.settings.manhatanSettingsPatch
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -90,24 +91,87 @@ val shortsSidePanelPatch = patch(
         val containerSetup = EngagementPanelContainerSetupFingerprint.methodOrNull
             ?.takeIf { it.hasMapAndCombine() }
             ?: findPanelContainerSetup()
+        /** Every method of the app that matches [predicate], ready to change. */
+        fun findMethods(predicate: (ClassDef, Method) -> Boolean): List<MutableMethod> {
+            val found = mutableListOf<Pair<ClassDef, Method>>()
+            classDefForEach { classDef ->
+                classDef.methods.forEach { method -> if (predicate(classDef, method)) found += classDef to method }
+            }
+            return found.map { (classDef, method) ->
+                mutableClassDefBy(classDef).methods.first { it.signature() == method.signature() }
+            }
+        }
+
+        // Engagement panel layout. Without the fingerprint (21.35.448), any method that applies a
+        // layout spec and sets the panel padding; the gravity and feature flag literals break a tie.
+        var panelLayoutCandidates = emptyList<MutableMethod>()
+        val panelLayout = EngagementPanelLayoutFingerprint.methodOrNull ?: run {
+            panelLayoutCandidates = findMethods { _, method -> method.isPanelLayout() }
+            panelLayoutCandidates.singleOrNull()
+                ?: panelLayoutCandidates.filter { it.setsRelativeLayoutPadding() }.let { relative ->
+                    relative.singleOrNull()
+                        ?: relative.filter { it.hasLiteral(8388613L) }.singleOrNull()
+                        ?: relative.filter { it.hasLiteral(8388613L) && it.hasLiteral(45400535L) }.singleOrNull()
+                }
+                ?: panelLayoutCandidates.filter { it.hasLiteral(8388613L) }.singleOrNull()
+        }
+
+        // Panel slide animation stream. Without the fingerprint (its lambda ids change), the
+        // static (config, stream, ?, boolean) -> stream method next to the side stream that
+        // shares the configuration stream. Optional: without it the panel only animates less.
+        val animateStream = EngagementPanelAnimateStreamFingerprint.methodOrNull
+            ?: EngagementPanelSideStreamFingerprint.methodOrNull?.let { sideStream ->
+                fun Method.isAnimateStream() = AccessFlags.STATIC.isSet(accessFlags) &&
+                        returnType == sideStream.returnType &&
+                        parameterTypes.size == 4 && parameterTypes.last().toString() == "Z" &&
+                        parameterTypes.first().toString() == sideStream.parameterTypes.first().toString() &&
+                        configShareIndexes().isNotEmpty()
+                EngagementPanelSideStreamFingerprint.classDef.methods.filter { it.isAnimateStream() }.singleOrNull()
+                    ?: findMethods { _, method -> method.isAnimateStream() }.singleOrNull()
+            }
+
+        // Side size function (`new F(19)` in 21.30.216): the method and the index of its
+        // constructor. Optional: without it the side panel keeps the app's own slide offset.
+        val sideSize: Pair<MutableMethod, Int>? = EngagementPanelSizeSelectFingerprint.matchOrNull()?.let { match ->
+            val method = match.method
+            val instructions = method.implementation!!.instructions.toList()
+            val idRegister = (instructions[match.instructionMatches[1].index] as OneRegisterInstruction).registerA
+            val constructorIndex = instructions.indices.first { index ->
+                val instruction = instructions[index]
+                instruction.opcode == Opcode.INVOKE_DIRECT &&
+                        ((instruction as ReferenceInstruction).reference as MethodReference).let {
+                            it.name == "<init>" && it.parameterTypes.map { type -> type.toString() } == listOf("I")
+                        } && (instruction as FiveRegisterInstruction).registerD == idRegister
+            }
+            method to constructorIndex
+        } ?: findMethods { _, method ->
+            method.returnType == "Ljava/lang/Object;" &&
+                    method.parameterTypes.map { it.toString() } == listOf("Ljava/lang/Object;") &&
+                    method.hasLiteral(45418217L)
+        }.firstNotNullOfOrNull { method -> method.findSideSizeConstruction()?.let { method to it } }
+
         val missing = listOf(
             "ShortsSidePanelEligibility" to ShortsSidePanelEligibilityFingerprint,
             "EngagementPanelOrientation" to EngagementPanelOrientationFingerprint,
             "ShortsPlayerPanelLayout" to ShortsPlayerPanelLayoutFingerprint,
             "EngagementPanelSideStream" to EngagementPanelSideStreamFingerprint,
             "EngagementPanelCorners" to EngagementPanelCornersFingerprint,
-            "EngagementPanelSizeSelect" to EngagementPanelSizeSelectFingerprint,
-            "EngagementPanelLayout" to EngagementPanelLayoutFingerprint,
             "EngagementPanelCornerStyle" to EngagementPanelCornerStyleFingerprint,
-            "EngagementPanelAnimateStream" to EngagementPanelAnimateStreamFingerprint,
             "EngagementPanelSlide" to EngagementPanelSlideFingerprint,
             "ShortsIsLandscape" to ShortsIsLandscapeFingerprint,
         ).filter { (_, fingerprint) -> fingerprint.matchOrNull() == null }.map { it.first }
-        if (containerSetup == null || missing.isNotEmpty()) {
+        if (containerSetup == null || panelLayout == null || missing.isNotEmpty()) {
             throw PatchException(
-                "Not found: " + (missing + listOfNotNull("EngagementPanelContainerSetup".takeIf { containerSetup == null }))
-                    .joinToString() +
-                    (if (containerSetup == null) ". " + describePanelContainerCandidates() else "")
+                "Not found: " + (missing + listOfNotNull(
+                    "EngagementPanelContainerSetup".takeIf { containerSetup == null },
+                    "EngagementPanelLayout".takeIf { panelLayout == null }
+                )).joinToString() +
+                    (if (containerSetup == null) ". " + describePanelContainerCandidates() else "") +
+                    (if (panelLayout == null) ". Panel layout candidates (${panelLayoutCandidates.size}): " +
+                            panelLayoutCandidates.take(12).joinToString("; ") { method ->
+                                method.signature() + " 8388613=" + method.hasLiteral(8388613L) +
+                                        " 45400535=" + method.hasLiteral(45400535L)
+                            } else "")
             )
         }
 
@@ -295,18 +359,9 @@ val shortsSidePanelPatch = patch(
 
         // 6. Engagement panel side size: the function that makes size(width, 0) from the side
         //    width. Created as `new F(19)` with the id in a register set at the method start.
-        EngagementPanelSizeSelectFingerprint.let { fingerprint ->
-            fingerprint.method.apply {
-                val instructions = implementation!!.instructions.toList()
-                val idRegister = getInstruction<OneRegisterInstruction>(fingerprint.instructionMatches[1].index).registerA
-                val constructorIndex = instructions.indices.first { index ->
-                    val instruction = instructions[index]
-                    if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
-                    val reference = (instruction as ReferenceInstruction).reference as MethodReference
-                    reference.name == "<init>" &&
-                            reference.parameterTypes.map { it.toString() } == listOf("I") &&
-                            (instruction as FiveRegisterInstruction).registerD == idRegister
-                }
+        //    Skipped when it is not found in this app version.
+        sideSize?.let { (method, constructorIndex) ->
+            method.apply {
                 val register = getInstruction<FiveRegisterInstruction>(constructorIndex).registerC
                 val functionType = (getInstruction<ReferenceInstruction>(constructorIndex + 1)
                     .reference as MethodReference).parameterTypes.first()
@@ -324,7 +379,7 @@ val shortsSidePanelPatch = patch(
         // 7. Engagement panel layout: after each layout update, narrow the panel to the space
         //    beside the video. The update is applied with a static helper
         //    (View, LayoutSpec, Class) -> void.
-        EngagementPanelLayoutFingerprint.method.apply {
+        panelLayout.apply {
             val instructions = implementation!!.instructions.toList()
             val applyIndexes = instructions.indices.filter { index ->
                 val instruction = instructions[index]
@@ -365,19 +420,9 @@ val shortsSidePanelPatch = patch(
         // 9. Engagement panel slide animation: it is only enabled in landscape. The configuration
         //    streams it reads (configStream.share(), the first parameter's type to the return
         //    type) are wrapped to report landscape on large screens in portrait.
-        EngagementPanelAnimateStreamFingerprint.method.apply {
-            val configType = parameterTypes.first().toString()
+        animateStream?.apply {
             val streamType = returnType
-            val instructions = implementation!!.instructions.toList()
-            val shareIndexes = instructions.indices.filter { index ->
-                val instruction = instructions[index]
-                if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
-                val reference = (instruction as ReferenceInstruction).reference as MethodReference
-                reference.definingClass == configType && reference.returnType == streamType &&
-                        reference.parameterTypes.size == 1 &&
-                        instructions.getOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT
-            }
-            check(shareIndexes.isNotEmpty()) { "Panel animation configuration stream not found" }
+            val shareIndexes = configShareIndexes()
             shareIndexes.asReversed().forEach { index ->
                 val register = getInstruction<OneRegisterInstruction>(index + 1).registerA
                 addInstructions(
@@ -536,6 +581,72 @@ private fun Method.constructions(): List<Construction> {
         }
         Construction(index, reference.definingClass, id, role, use)
     }
+}
+
+private fun Method.hasLiteral(value: Long) = implementation?.instructions?.any {
+    (it as? WideLiteralInstruction)?.wideLiteral == value
+} == true
+
+private fun Method.calls(predicate: (Instruction, MethodReference) -> Boolean) =
+    implementation?.instructions?.any { instruction ->
+        val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        reference != null && predicate(instruction, reference)
+    } == true
+
+private fun Method.setsRelativeLayoutPadding() = calls { _, reference ->
+    reference.definingClass == "Landroid/widget/RelativeLayout;" && reference.name == "setPaddingRelative"
+}
+
+/**
+ * Applies the engagement panel layout: (Object) -> void that sets a padding and applies layout
+ * specs with the static helper (View, LayoutSpec, Class) -> void.
+ */
+private fun Method.isPanelLayout() = returnType == "V" &&
+        parameterTypes.map { it.toString() } == listOf("Ljava/lang/Object;") &&
+        calls { _, reference -> reference.name == "setPaddingRelative" } &&
+        calls { instruction, reference ->
+            val parameters = reference.parameterTypes.map { it.toString() }
+            instruction.opcode == Opcode.INVOKE_STATIC && reference.returnType == "V" && parameters.size == 3 &&
+                    parameters.first() == "Landroid/view/View;" && parameters.last() == "Ljava/lang/Class;"
+        }
+
+/**
+ * Calls that share the configuration stream (the first parameter) as a stream of the return type,
+ * each followed by its move-result-object.
+ */
+private fun Method.configShareIndexes(): List<Int> {
+    val configType = parameterTypes.firstOrNull()?.toString() ?: return emptyList()
+    val instructions = implementation?.instructions?.toList() ?: return emptyList()
+    return instructions.indices.filter { index ->
+        val instruction = instructions[index]
+        if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
+        val reference = (instruction as ReferenceInstruction).reference as MethodReference
+        reference.definingClass == configType && reference.returnType == returnType &&
+                reference.parameterTypes.size == 1 &&
+                instructions.getOrNull(index + 1)?.opcode == Opcode.MOVE_RESULT_OBJECT
+    }
+}
+
+/**
+ * In the panel size select function (with feature flag 45418217): `isSide ? side.map(new F(a)) :
+ * bottom.map(new F(b))`. The ids are set in registers earlier in the method. The first two
+ * mapped instances after the flag with consecutive ids are taken, and the lower id is the side
+ * one (21.30.216: 19 side, 20 bottom). The index of its constructor, or null.
+ */
+private fun Method.findSideSizeConstruction(): Int? {
+    val instructions = implementation?.instructions?.toList() ?: return null
+    val flagIndex = instructions.indexOfFirst { (it as? WideLiteralInstruction)?.wideLiteral == 45418217L }
+    if (flagIndex < 0) return null
+    val mapped = constructions().filter { it.index > flagIndex && it.role == InstanceRole.MAP }.mapNotNull { construction ->
+        val idRegister = instructions[construction.index].invokeRegisters()?.getOrNull(1) ?: return@mapNotNull null
+        val setter = (construction.index - 1 downTo 0).map { instructions[it] }.firstOrNull {
+            it.opcode.setsRegister() && (it as? OneRegisterInstruction)?.registerA == idRegister
+        }
+        val id = (setter as? NarrowLiteralInstruction)?.narrowLiteral ?: return@mapNotNull null
+        construction.index to id
+    }.take(2)
+    if (mapped.size != 2 || kotlin.math.abs(mapped[0].second - mapped[1].second) != 1) return null
+    return mapped.minBy { it.second }.first
 }
 
 private fun Method.hasMapAndCombine() = constructions().let { constructions ->
