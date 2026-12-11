@@ -44,7 +44,7 @@ private val SCREEN = """
             <SwitchPreference
                 android:key="manhatan_screenshot_shorts"
                 android:title="Shorts 스크린샷 버튼"
-                android:summaryOn="오른쪽 버튼 열 맨 위에 표시"
+                android:summaryOn="오른쪽 버튼 열 맨 위에 표시 (Morphe Shorts 동작 버튼 패치를 쓰면 그 버튼들 맨 위에)"
                 android:summaryOff="표시 안 함"
                 android:defaultValue="true" />
             <SwitchPreference
