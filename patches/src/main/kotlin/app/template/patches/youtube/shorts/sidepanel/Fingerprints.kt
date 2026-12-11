@@ -2,11 +2,17 @@ package app.template.patches.youtube.shorts.sidepanel
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 /**
  * Decides if a Shorts engagement panel (comments, comment replies) opens as a side panel.
@@ -97,18 +103,31 @@ internal object ShortsPlayerPanelLayoutFingerprint : Fingerprint(
  * orientation == landscape, and places the panel beside the content when it is true.
  *
  * 21.30.216: Lajwk;->e(Lafqz; Lbsny;)V, the function is Lafmv;(10)
+ *
+ * The feature flag and the use of the size behavior are matched in any order. When this does not
+ * match (21.35.448), the patch searches the methods that use the size behavior instead.
  */
 internal object EngagementPanelContainerSetupFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(
-        // Any method of the behavior: its method names are obfuscated and change between
-        // app versions (21.30.216: X).
-        methodCall(
-            definingClass = "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;"
-        ),
         literal(45400535L)
-    )
+    ),
+    custom = { method, _ -> method.usesType(ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS) }
 )
+
+internal const val ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS =
+    "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;"
+
+/** True if an instruction of the method refers to [type]: a call, a field or the type itself. */
+internal fun Method.usesType(type: String) = implementation?.instructions?.any { instruction ->
+    when (val reference = (instruction as? ReferenceInstruction)?.reference) {
+        is MethodReference -> reference.definingClass == type || reference.returnType == type ||
+                reference.parameterTypes.any { it.toString() == type }
+        is FieldReference -> reference.definingClass == type || reference.type == type
+        is TypeReference -> reference.type == type
+        else -> false
+    }
+} == true
 
 /**
  * Engagement panel size: "is the panel beside the content" stream. Maps the configuration with a
@@ -126,8 +145,8 @@ internal object EngagementPanelSideStreamFingerprint : Fingerprint(
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
         opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
-        opcode(Opcode.CONST_16, MatchAfterImmediately()),
-        opcode(Opcode.INVOKE_DIRECT, MatchAfterImmediately()),
+        // new X(id): the id may be set with const/4 or const/16, so only its constructor is matched.
+        opcode(Opcode.INVOKE_DIRECT, MatchAfterWithin(2)),
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
