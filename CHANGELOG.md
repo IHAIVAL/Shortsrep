@@ -1,3 +1,9 @@
+## [1.16.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.1...v1.16.2) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* **ci:** retry the release notes push ([1162bd9](https://github.com/IHAIVAL/Shortsrep/commit/1162bd9ea657cb68642907c68700a54f8d74740c))
+
 ## [1.16.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.0...v1.16.1) (2026-12-11)
 
 ### 🐛 Bug Fixes
