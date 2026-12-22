@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-22T14:15:25",
-  "description": "## [1.18.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.17.0...v1.18.0) (2026-12-22)\n\n### ✨ New Features\n\n* experimental toggle to swipe Shorts with the side panel open, and keep the panel closing when dragged ([31865b4](https://github.com/IHAIVAL/Shortsrep/commit/31865b45f43b51d68b2e5f35d412e34d75bdcbb7))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.18.0/patches-1.18.0.mpp",
+  "created_at": "2026-12-22T14:40:09",
+  "description": "## [1.18.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.0...v1.18.1) (2026-12-22)\n\n### 🐛 Bug Fixes\n\n* shorter labels on the Shorts download and screenshot buttons ([c7abf3f](https://github.com/IHAIVAL/Shortsrep/commit/c7abf3ff188aaff0d06aa3d01c1a7b46968e4bb2))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.18.1/patches-1.18.1.mpp",
   "signature_download_url": "",
-  "version": "1.18.0"
+  "version": "1.18.1"
 }
