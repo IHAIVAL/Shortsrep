@@ -1,3 +1,9 @@
+## [1.18.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.0...v1.18.1) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* shorter labels on the Shorts download and screenshot buttons ([c7abf3f](https://github.com/IHAIVAL/Shortsrep/commit/c7abf3ff188aaff0d06aa3d01c1a7b46968e4bb2))
+
 ## [1.18.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.17.0...v1.18.0) (2026-12-22)
 
 ### ✨ New Features
