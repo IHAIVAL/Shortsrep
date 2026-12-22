@@ -61,7 +61,12 @@ public final class ScreenshotPatch {
     private static final String PLAYER_BUTTON = "app.morphe.extension.youtube.videoplayer.PlayerButton";
     /** Icon and label of the Shorts action button, in the style of the other Morphe Shorts buttons. */
     private static final String SHORTS_ACTION_ICON = "yt_outline_experimental_camera_vd_theme_24";
-    private static final String SHORTS_ACTION_LABEL = "morphe_hold_gesture_launcher_action_screenshot";
+    /** Morphe's "Save" ("저장"): the shortest label Morphe has that fits. */
+    private static final String SHORTS_ACTION_LABEL = "morphe_settings_save";
+    /** Morphe's label of its Shorts download button ("오프라인 저장"), too wide for the button column. */
+    private static final String DOWNLOAD_LABEL = "morphe_download";
+    /** Morphe's "Downloads" ("다운로드"), used instead. */
+    private static final String DOWNLOAD_SHORT_LABEL = "morphe_navigation_downloads";
     /** Icon of the app, tinted white for the overlay button row. */
     private static final String OVERLAY_ICON = "yt_outline_camera_black_24";
     /**
@@ -196,17 +201,41 @@ public final class ScreenshotPatch {
             constructor.setAccessible(true);
             Object button = constructor.newInstance(
                     SHORTS_ACTION_ICON,
-                    // Morphe's own "Save frame" label.
                     SHORTS_ACTION_LABEL,
                     (java.util.function.BooleanSupplier) () ->
                             ManhatanSettings.getBoolean(ManhatanSettings.SCREENSHOT_SHORTS, true),
                     (Runnable) ScreenshotPatch::captureShorts);
-            List<Object> result = new java.util.ArrayList<>(buttons);
+            List<Object> result = new java.util.ArrayList<>(buttons.size() + 1);
+            for (Object existing : buttons) result.add(shortenDownloadLabel(existing, constructor));
             result.add(button);
             return result;
         } catch (Throwable ex) {
             Log.e(TAG, "addShortsActionButton failed", ex);
             return buttons;
+        }
+    }
+
+    /** Returns a copy of Morphe's download button with the shorter label, or the button itself. */
+    private static Object shortenDownloadLabel(Object button, java.lang.reflect.Constructor<?> constructor) {
+        try {
+            String icon = null;
+            boolean isDownload = false;
+            java.util.function.BooleanSupplier isShown = null;
+            Runnable onClick = null;
+            for (java.lang.reflect.Field field : button.getClass().getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                field.setAccessible(true);
+                Object value = field.get(button);
+                if (DOWNLOAD_LABEL.equals(value)) isDownload = true;
+                else if (value instanceof String) icon = (String) value;
+                else if (value instanceof java.util.function.BooleanSupplier) isShown = (java.util.function.BooleanSupplier) value;
+                else if (value instanceof Runnable) onClick = (Runnable) value;
+            }
+            if (!isDownload || icon == null || isShown == null || onClick == null) return button;
+            return constructor.newInstance(icon, DOWNLOAD_SHORT_LABEL, isShown, onClick);
+        } catch (Throwable ex) {
+            Log.e(TAG, "shortenDownloadLabel failed", ex);
+            return button;
         }
     }
 
