@@ -59,6 +59,9 @@ public final class ScreenshotPatch {
     private static final String ADD_ON_API = "app.morphe.extension.youtube.addon.AddOnApi";
     private static final String OVERLAY_BUTTON = "app.morphe.extension.youtube.videoplayer.PlayerOverlayButton";
     private static final String PLAYER_BUTTON = "app.morphe.extension.youtube.videoplayer.PlayerButton";
+    /** Icon and label of the Shorts action button, in the style of the other Morphe Shorts buttons. */
+    private static final String SHORTS_ACTION_ICON = "yt_outline_experimental_camera_vd_theme_24";
+    private static final String SHORTS_ACTION_LABEL = "morphe_hold_gesture_launcher_action_screenshot";
     /** Icon of the app, tinted white for the overlay button row. */
     private static final String OVERLAY_ICON = "yt_outline_camera_black_24";
     /**
@@ -83,6 +86,8 @@ public final class ScreenshotPatch {
 
     private static Handler captureHandler;
 
+    private static WeakReference<Activity> lastActivity = new WeakReference<>(null);
+
     /** If the overlay button row of Morphe is used for regular videos. */
     private static boolean overlayApiRegistered;
 
@@ -91,6 +96,7 @@ public final class ScreenshotPatch {
      */
     public static void onActivityCreated(Activity activity) {
         try {
+            lastActivity = new WeakReference<>(activity);
             registerOverlayButton();
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
@@ -165,6 +171,76 @@ public final class ScreenshotPatch {
         } catch (Throwable ex) {
             Log.e(TAG, "addOverlayButton failed", ex);
         }
+    }
+
+    /**
+     * Patched to return true when the screenshot button is one of the Morphe Shorts action
+     * buttons (Morphe patches 2.7.0+). The floating Shorts button is not used then.
+     */
+    public static boolean isShortsActionButtonHooked() {
+        return false;
+    }
+
+    /**
+     * Injection point (Morphe patches 2.7.0+). Adds the screenshot button to the buttons the
+     * Morphe "Shorts action buttons" patch places above the Shorts action buttons, as the lowest
+     * one, right above the like button. The button type is private to Morphe, so it is made with
+     * reflection from the type of the existing buttons.
+     */
+    public static List<?> addShortsActionButton(List<?> buttons) {
+        try {
+            if (buttons == null || buttons.isEmpty()) return buttons;
+            Class<?> type = buttons.get(0).getClass();
+            java.lang.reflect.Constructor<?> constructor = type.getDeclaredConstructor(
+                    String.class, String.class, java.util.function.BooleanSupplier.class, Runnable.class);
+            constructor.setAccessible(true);
+            Object button = constructor.newInstance(
+                    SHORTS_ACTION_ICON,
+                    // Morphe's own "Save frame" label.
+                    SHORTS_ACTION_LABEL,
+                    (java.util.function.BooleanSupplier) () ->
+                            ManhatanSettings.getBoolean(ManhatanSettings.SCREENSHOT_SHORTS, true),
+                    (Runnable) ScreenshotPatch::captureShorts);
+            List<Object> result = new java.util.ArrayList<>(buttons);
+            result.add(button);
+            return result;
+        } catch (Throwable ex) {
+            Log.e(TAG, "addShortsActionButton failed", ex);
+            return buttons;
+        }
+    }
+
+    /** Click of the Shorts action button: captures the largest Shorts player on screen. */
+    private static void captureShorts() {
+        Activity activity = lastActivity.get();
+        if (activity == null) return;
+        View decor = activity.getWindow().getDecorView();
+        View player = findLargestShorts(decor, null);
+        Rect playerRect = new Rect();
+        if (player == null || !player.getGlobalVisibleRect(playerRect)) {
+            decor.getGlobalVisibleRect(playerRect);
+        }
+        capture(activity, decor, playerRect);
+    }
+
+    private static View findLargestShorts(View view, View best) {
+        if (SHORTS_PLAYER.equals(view.getClass().getName()) && view.isShown()) {
+            Rect rect = new Rect();
+            if (view.getGlobalVisibleRect(rect)) {
+                Rect bestRect = new Rect();
+                if (best == null || !best.getGlobalVisibleRect(bestRect)
+                        || rect.width() * rect.height() > bestRect.width() * bestRect.height()) {
+                    best = view;
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                best = findLargestShorts(group.getChildAt(i), best);
+            }
+        }
+        return best;
     }
 
     /** Click of the overlay button: captures the player that contains the button. */
@@ -281,7 +357,8 @@ public final class ScreenshotPatch {
         private void findViews(View view) {
             if (view == button) return;
             String name = view.getClass().getName();
-            if (SHORTS_PLAYER.equals(name) || (!overlayApiRegistered && REGULAR_PLAYER.equals(name))) {
+            if ((SHORTS_PLAYER.equals(name) && !isShortsActionButtonHooked())
+                    || (!overlayApiRegistered && REGULAR_PLAYER.equals(name))) {
                 players.add(new WeakReference<>(view));
             }
             if (actionColumnId != 0 && view.getId() == actionColumnId) {
