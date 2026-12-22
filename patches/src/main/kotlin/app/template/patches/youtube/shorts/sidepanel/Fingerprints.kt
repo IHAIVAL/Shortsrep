@@ -2,17 +2,12 @@ package app.template.patches.youtube.shorts.sidepanel
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
+import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 /**
  * Decides if a Shorts engagement panel (comments, comment replies) opens as a side panel.
@@ -101,33 +96,18 @@ internal object ShortsPlayerPanelLayoutFingerprint : Fingerprint(
 /**
  * Engagement panel container setup. Maps the configuration stream with a function that returns
  * orientation == landscape, and places the panel beside the content when it is true.
+ * Found by the saved state key it uses and the panel size behavior.
  *
  * 21.30.216: Lajwk;->e(Lafqz; Lbsny;)V, the function is Lafmv;(10)
- *
- * The feature flag and the use of the size behavior are matched in any order. When this does not
- * match (21.35.448), the patch searches the methods that use the size behavior instead.
+ * 21.35.448: Lajhe;->e(Laewd; Lbsnv;)V, the function is Laept;(10)
  */
 internal object EngagementPanelContainerSetupFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(
-        literal(45400535L)
-    ),
-    custom = { method, _ -> method.usesType(ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS) }
+        methodCall(definingClass = "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;"),
+        string("engagement_panel_controller_initializer_state_key")
+    )
 )
-
-internal const val ENGAGEMENT_PANEL_SIZE_BEHAVIOR_CLASS =
-    "Lcom/google/android/libraries/youtube/engagementpanel/size/EngagementPanelSizeBehavior;"
-
-/** True if an instruction of the method refers to [type]: a call, a field or the type itself. */
-internal fun Method.usesType(type: String) = implementation?.instructions?.any { instruction ->
-    when (val reference = (instruction as? ReferenceInstruction)?.reference) {
-        is MethodReference -> reference.definingClass == type || reference.returnType == type ||
-                reference.parameterTypes.any { it.toString() == type }
-        is FieldReference -> reference.definingClass == type || reference.type == type
-        is TypeReference -> reference.type == type
-        else -> false
-    }
-} == true
 
 /**
  * Engagement panel size: "is the panel beside the content" stream. Maps the configuration with a
@@ -135,6 +115,7 @@ internal fun Method.usesType(type: String) = implementation?.instructions?.any {
  * the side size (width, 0) or the bottom size (0, height) from it.
  *
  * 21.30.216: Lakgv;->s(Lbsny; Lbsnn;)Lbsnn;
+ * 21.35.448: Lajql;->k(Lbsnv; Lbsnk;)Lbsnk;
  */
 internal object EngagementPanelSideStreamFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
@@ -145,8 +126,8 @@ internal object EngagementPanelSideStreamFingerprint : Fingerprint(
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
         opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
-        // new X(id): the id may be set with const/4 or const/16, so only its constructor is matched.
-        opcode(Opcode.INVOKE_DIRECT, MatchAfterWithin(2)),
+        opcode(Opcode.CONST_16, MatchAfterImmediately()),
+        opcode(Opcode.INVOKE_DIRECT, MatchAfterImmediately()),
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
         opcode(Opcode.INVOKE_VIRTUAL, MatchAfterImmediately()),
@@ -163,15 +144,16 @@ internal object EngagementPanelSideStreamFingerprint : Fingerprint(
  * size(width, 0).
  *
  * 21.30.216: Lsfa;->a(Ljava/lang/Object;)Ljava/lang/Object;, F = Lafmv;
+ * 21.35.448: Lrfw;->a(Ljava/lang/Object;)Ljava/lang/Object;, F = Laept;
  */
 internal object EngagementPanelSizeSelectFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
-        literal(45418217L),
-        literal(19L),
-        literal(20L)
+        // Only this method uses the flag. The ids 19 and 20 are set at the method start
+        // (21.30.216) or right before their use (21.35.448), so they are not matched here.
+        literal(45418217L)
     )
 )
 
@@ -179,13 +161,14 @@ internal object EngagementPanelSizeSelectFingerprint : Fingerprint(
  * Applies the engagement panel layout (width, gravity, padding) from the panel layout state.
  *
  * 21.30.216: Lajwf;->a(Ljava/lang/Object;)V
+ * 21.35.448: Lita;->a(Ljava/lang/Object;)V (one case of a switch-based function class)
  */
 internal object EngagementPanelLayoutFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
-        literal(45400535L),
+        methodCall(definingClass = "Landroid/widget/RelativeLayout;", name = "getTranslationY"),
         literal(8388613L),
         methodCall(definingClass = "Landroid/widget/RelativeLayout;", name = "setPaddingRelative")
     )
@@ -209,24 +192,6 @@ internal object EngagementPanelCornerStyleFingerprint : Fingerprint(
             returnType = "Z"
         ),
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately())
-    )
-)
-
-/**
- * Engagement panel: "animate the side panel" stream. Combines the side panel stream with the
- * configuration stream, and only animates in landscape.
- *
- * 21.30.216: Lakgv;->t(Lbsny; Lbsnn; Lafpa; Z)Lbsnn;
- */
-internal object EngagementPanelAnimateStreamFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-    returnType = "L",
-    parameters = listOf("L", "L", "L", "Z"),
-    filters = listOf(
-        literal(8L),
-        literal(14L),
-        literal(4L),
-        literal(17L)
     )
 )
 

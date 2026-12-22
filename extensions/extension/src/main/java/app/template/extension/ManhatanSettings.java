@@ -108,30 +108,35 @@ public final class ManhatanSettings {
     }
 
     /**
-     * The interface the call site expects ({@code typeName}), when a proxy can stand in for the
-     * app's instance there: it must be an interface that the app's instance implements. Otherwise
-     * null, and the app's instance is kept, so the app never gets an object of the wrong type.
+     * The map operator of the obfuscated stream class: the method named "T" that takes a single
+     * function. The stream and function class names change between app versions, the operator
+     * name does not.
      */
-    private static Class<?> proxyType(String typeName, Object original) {
-        try {
-            if (typeName == null || typeName.isEmpty()) return null;
-            Class<?> type = Class.forName(typeName);
-            if (!type.isInterface()) return null;
-            if (original != null && !type.isInstance(original)) return null;
-            return type;
-        } catch (Throwable ex) {
-            return null;
+    private static java.lang.reflect.Method streamMapMethod(Object stream) throws NoSuchMethodException {
+        for (java.lang.reflect.Method method : stream.getClass().getMethods()) {
+            if (method.getName().equals("T") && method.getParameterTypes().length == 1
+                    && method.getParameterTypes()[0].isInterface()
+                    && method.getReturnType().isAssignableFrom(stream.getClass())) {
+                return method;
+            }
         }
+        throw new NoSuchMethodException("stream map operator of " + stream.getClass().getName());
     }
 
-    /** Whether {@code value} fits the type the call site expects ({@code typeName}), if known. */
-    private static boolean fitsType(String typeName, Object value) {
-        try {
-            if (typeName == null || typeName.isEmpty()) return true;
-            return Class.forName(typeName).isInstance(value);
-        } catch (Throwable ex) {
-            return false;
+    /**
+     * The function interface an obfuscated function instance implements: the interface with a
+     * single method of [parameterCount] parameters (1 for a function, 2 for a combiner).
+     */
+    private static Class<?> functionInterfaceOf(Object function, int parameterCount) throws ClassNotFoundException {
+        for (Class<?> type = function.getClass(); type != null; type = type.getSuperclass()) {
+            for (Class<?> candidate : type.getInterfaces()) {
+                java.lang.reflect.Method[] methods = candidate.getDeclaredMethods();
+                if (methods.length == 1 && methods[0].getParameterTypes().length == parameterCount) {
+                    return candidate;
+                }
+            }
         }
+        throw new ClassNotFoundException("function interface of " + function.getClass().getName());
     }
 
     /**
@@ -145,8 +150,8 @@ public final class ManhatanSettings {
     public static Object wrapShortsSidePanelStream(Object stream) {
         if (stream == null) return null;
         try {
-            Class<?> functionInterface = Class.forName(ObfuscatedNames.functionInterface());
-            java.lang.reflect.Method map = Class.forName(ObfuscatedNames.streamClass()).getMethod(ObfuscatedNames.streamMapMethod(), functionInterface);
+            java.lang.reflect.Method map = streamMapMethod(stream);
+            Class<?> functionInterface = map.getParameterTypes()[0];
             Object function = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -161,11 +166,6 @@ public final class ManhatanSettings {
                         return overrideShortsSideFlag(args[0]);
                     });
             Object wrapped = map.invoke(stream, function);
-            if (!fitsType(ObfuscatedNames.shortsSideStreamType(), wrapped)) {
-                shortsSideStreamState = "skipped: " + wrapped.getClass().getName() + " is not "
-                        + ObfuscatedNames.shortsSideStreamType();
-                return stream;
-            }
             shortsSideStreamState = "wrapped";
             return wrapped;
         } catch (Throwable ex) {
@@ -186,8 +186,8 @@ public final class ManhatanSettings {
     public static Object wrapPanelAnimationConfigStream(Object stream) {
         if (stream == null) return null;
         try {
-            Class<?> functionInterface = Class.forName(ObfuscatedNames.functionInterface());
-            java.lang.reflect.Method map = Class.forName(ObfuscatedNames.streamClass()).getMethod(ObfuscatedNames.streamMapMethod(), functionInterface);
+            java.lang.reflect.Method map = streamMapMethod(stream);
+            Class<?> functionInterface = map.getParameterTypes()[0];
             Object function = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -213,11 +213,6 @@ public final class ManhatanSettings {
                         return value;
                     });
             Object wrapped = map.invoke(stream, function);
-            if (!fitsType(ObfuscatedNames.animationStreamType(), wrapped)) {
-                animationConfigState = "skipped: " + wrapped.getClass().getName() + " is not "
-                        + ObfuscatedNames.animationStreamType();
-                return stream;
-            }
             animationConfigState = "wrapped";
             return wrapped;
         } catch (Throwable ex) {
@@ -233,7 +228,7 @@ public final class ManhatanSettings {
      * true, and at the bottom otherwise. Large screens map to true in portrait too.
      */
     public static Object replacePanelLandscapeMapper(Object original) {
-        return replaceLandscapeMapper(original, CONTAINER_MAPPER, ObfuscatedNames.containerMapperType());
+        return replaceLandscapeMapper(original, CONTAINER_MAPPER);
     }
 
     /**
@@ -242,7 +237,7 @@ public final class ManhatanSettings {
      * the bottom size (0, height).
      */
     public static Object replacePanelSizeLandscapeMapper(Object original) {
-        return replaceLandscapeMapper(original, SIZE_MAPPER, ObfuscatedNames.sizeMapperType());
+        return replaceLandscapeMapper(original, SIZE_MAPPER);
     }
 
     static final class MapperState {
@@ -263,13 +258,9 @@ public final class ManhatanSettings {
     static final MapperState CONTAINER_MAPPER = new MapperState("panel landscape function");
     static final MapperState SIZE_MAPPER = new MapperState("panel size landscape function");
 
-    private static Object replaceLandscapeMapper(Object original, MapperState mapperState, String typeName) {
+    private static Object replaceLandscapeMapper(Object original, MapperState mapperState) {
         try {
-            Class<?> functionInterface = proxyType(typeName, original);
-            if (functionInterface == null) {
-                mapperState.state = "skipped: " + typeName;
-                return original;
-            }
+            Class<?> functionInterface = functionInterfaceOf(original, 1);
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -348,11 +339,7 @@ public final class ManhatanSettings {
      */
     public static Object replaceSideSizeMapper(Object original) {
         try {
-            Class<?> functionInterface = proxyType(ObfuscatedNames.sideSizeType(), original);
-            if (functionInterface == null) {
-                sideWidthState = "skipped: " + ObfuscatedNames.sideSizeType();
-                return original;
-            }
+            Class<?> functionInterface = functionInterfaceOf(original, 1);
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     functionInterface.getClassLoader(),
                     new Class<?>[]{functionInterface},
@@ -512,7 +499,7 @@ public final class ManhatanSettings {
         try {
             Object layout = shortsPlayerLayout.get();
             if (layout == null || !keepShortsBelowStatusBar()) return;
-            java.lang.reflect.Method topMargin = layout.getClass().getDeclaredMethod(ObfuscatedNames.playerTopMarginMethod(), int.class);
+            java.lang.reflect.Method topMargin = layout.getClass().getDeclaredMethod("e", int.class);
             topMargin.setAccessible(true);
             topMargin.invoke(layout, 0);
         } catch (Throwable ex) {
@@ -603,21 +590,17 @@ public final class ManhatanSettings {
      * true, so the panel is laid out beside the video. Other panels keep the original value.
      */
     public static Object wrapPanelContainerCombiner(Object original) {
-        return wrapLandscapeCombiner(original, CONTAINER_COMBINER, ObfuscatedNames.containerCombinerType());
+        return wrapLandscapeCombiner(original, CONTAINER_COMBINER);
     }
 
     /** Injection point. Same as {@link #wrapPanelContainerCombiner}, for the panel size. */
     public static Object wrapPanelSizeCombiner(Object original) {
-        return wrapLandscapeCombiner(original, SIZE_COMBINER, ObfuscatedNames.sizeCombinerType());
+        return wrapLandscapeCombiner(original, SIZE_COMBINER);
     }
 
-    private static Object wrapLandscapeCombiner(Object original, MapperState combinerState, String typeName) {
+    private static Object wrapLandscapeCombiner(Object original, MapperState combinerState) {
         try {
-            Class<?> combinerInterface = proxyType(typeName, original);
-            if (combinerInterface == null) {
-                combinerState.state = "skipped: " + typeName;
-                return original;
-            }
+            Class<?> combinerInterface = functionInterfaceOf(original, 2);
             Object replacement = java.lang.reflect.Proxy.newProxyInstance(
                     combinerInterface.getClassLoader(),
                     new Class<?>[]{combinerInterface},
@@ -789,30 +772,24 @@ public final class ManhatanSettings {
         return original;
     }
 
-    private static final int NO_MARGIN = Integer.MIN_VALUE;
-
-    /** Last side panel margin the Shorts player layout applied to the player. */
-    private static volatile int lastPlayerMargin = NO_MARGIN;
-
-    /**
-     * Injection point. Called when the Shorts player layout applies the side panel margin of the
-     * player, so the same margin can be applied again later.
-     */
-    public static void recordPlayerMargin(int margin) {
-        lastPlayerMargin = margin;
-    }
-
     /** Asks the Shorts player layout to apply its side panel margin again (player and page). */
     private static void reapplyPlayerMargins() {
         try {
             Object layout = shortsPlayerLayout.get();
             if (layout == null) return;
-            int margin = lastPlayerMargin;
-            if (margin == NO_MARGIN) return;
-            java.lang.reflect.Method apply = layout.getClass()
-                    .getDeclaredMethod(ObfuscatedNames.playerMarginMethod(), int.class);
+            // The player margin is the only int field of the layout.
+            java.lang.reflect.Field marginField = null;
+            for (java.lang.reflect.Field field : layout.getClass().getDeclaredFields()) {
+                if (field.getType() == int.class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    marginField = field;
+                    break;
+                }
+            }
+            if (marginField == null) return;
+            marginField.setAccessible(true);
+            java.lang.reflect.Method apply = layout.getClass().getDeclaredMethod("d", int.class);
             apply.setAccessible(true);
-            apply.invoke(layout, margin);
+            apply.invoke(layout, marginField.getInt(layout));
         } catch (Throwable ex) {
             android.util.Log.e(TAG, "reapplyPlayerMargins failure", ex);
         }
@@ -829,57 +806,25 @@ public final class ManhatanSettings {
         // Other panels and the cover screen keep the gravity the app gives them.
         if (!shortsSidePanelSideApplies(panel.getResources())) return;
         boolean left = portraitPanelOnLeft(panel.getResources());
-        try {
-            java.lang.reflect.Field gravity = findGravityField(params);
-            if (gravity == null) return;
-            int current = gravity.getInt(params);
-            int target = left ? PANEL_GRAVITY_LEFT
-                    : (current == PANEL_GRAVITY_LEFT ? PANEL_GRAVITY_RIGHT : current);
-            if (current != target) {
-                gravity.setInt(params, target);
-                panel.setLayoutParams(params);
-            }
-        } catch (Throwable ex) {
-            android.util.Log.e(TAG, "applyPanelGravity failure", ex);
-        }
-    }
-
-    private static final java.util.Map<Class<?>, java.lang.reflect.Field> gravityFields =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
-    /**
-     * Gravity field of the panel's CoordinatorLayout layout params. Its name is obfuscated and
-     * changes between app versions, so it is the int field that holds a start or end gravity.
-     * The other int fields (anchor gravity, keyline, inset edges, offsets) do not.
-     */
-    private static java.lang.reflect.Field findGravityField(android.view.ViewGroup.LayoutParams params) {
-        java.lang.reflect.Field cached = gravityFields.get(params.getClass());
-        if (cached != null) return cached;
-        for (Class<?> type = params.getClass();
-             type != null && type != android.view.ViewGroup.MarginLayoutParams.class && type != Object.class;
-             type = type.getSuperclass()) {
-            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
-                if (field.getType() != int.class || java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-                    continue;
+        for (Class<?> type = params.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field gravity = type.getDeclaredField("c");
+                if (gravity.getType() != int.class) continue;
+                gravity.setAccessible(true);
+                int current = gravity.getInt(params);
+                int target = left ? PANEL_GRAVITY_LEFT
+                        : (current == PANEL_GRAVITY_LEFT ? PANEL_GRAVITY_RIGHT : current);
+                if (current != target) {
+                    gravity.setInt(params, target);
+                    panel.setLayoutParams(params);
                 }
-                try {
-                    field.setAccessible(true);
-                    if (isHorizontalGravity(field.getInt(params))) {
-                        gravityFields.put(params.getClass(), field);
-                        return field;
-                    }
-                } catch (Throwable ignored) {
-                }
+                return;
+            } catch (NoSuchFieldException ignored) {
+            } catch (Throwable ex) {
+                android.util.Log.e(TAG, "applyPanelGravity failure", ex);
+                return;
             }
         }
-        return null;
-    }
-
-    private static boolean isHorizontalGravity(int value) {
-        int horizontal = value & android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK;
-        return (value & ~(android.view.Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
-                | android.view.Gravity.VERTICAL_GRAVITY_MASK)) == 0
-                && (horizontal == android.view.Gravity.START || horizontal == android.view.Gravity.END);
     }
 
     private static void applyPanelGravityNow(android.view.View panel) {
