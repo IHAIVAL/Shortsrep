@@ -1,3 +1,9 @@
+## [1.17.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.5...v1.17.0) (2026-12-22)
+
+### ✨ New Features
+
+* add the Shorts screenshot button to the Morphe Shorts action buttons ([58a74ce](https://github.com/IHAIVAL/Shortsrep/commit/58a74ce5f67f20a55bfe95c1f7da5cc5f6422ae0))
+
 ## [1.16.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.4...v1.16.5) (2026-12-22)
 
 ### 🐛 Bug Fixes
