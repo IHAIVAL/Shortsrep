@@ -19,11 +19,11 @@ Click the button below, or manually add this repo url to Morphe Manager: https:/
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
-> **[v1.16.4](https://github.com/IHAIVAL/Shortsrep/releases/tag/v1.16.4)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.16.5](https://github.com/IHAIVAL/Shortsrep/releases/tag/v1.16.5)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**YouTube**](PATCHES.md#youtube-comgoogleandroidyoutube) | 3 | `experimental 21.47.483`, `experimental 21.46.524`, `experimental 21.45.90`, `experimental 21.35.448`, `21.30.216` | [`com.google.android.youtube`](https://play.google.com/store/apps/details?id=com.google.android.youtube) |
+| 1 | [**YouTube**](PATCHES.md#youtube-comgoogleandroidyoutube) | 3 | `21.35.448`, `21.30.216` | [`com.google.android.youtube`](https://play.google.com/store/apps/details?id=com.google.android.youtube) |
 <!-- PATCHES_END -->
 
 ### 🛠️ Building locally
