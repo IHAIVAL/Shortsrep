@@ -1,3 +1,9 @@
+## [1.18.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.17.0...v1.18.0) (2026-12-22)
+
+### ✨ New Features
+
+* experimental toggle to swipe Shorts with the side panel open, and keep the panel closing when dragged ([31865b4](https://github.com/IHAIVAL/Shortsrep/commit/31865b45f43b51d68b2e5f35d412e34d75bdcbb7))
+
 ## [1.17.0](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.5...v1.17.0) (2026-12-22)
 
 ### ✨ New Features
