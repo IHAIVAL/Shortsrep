@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-11T06:20:33",
-  "description": "## [1.16.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.3...v1.16.4) (2026-12-11)\n\n### 🐛 Bug Fixes\n\n* stop the startup crash on YouTube 21.35.448 (proxy cast to the wrong type) ([6a82879](https://github.com/IHAIVAL/Shortsrep/commit/6a82879d72342cf9a29db0efc3b2679240d360a9))",
-  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.16.4/patches-1.16.4.mpp",
+  "created_at": "2026-12-22T13:41:39",
+  "description": "## [1.16.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.16.4...v1.16.5) (2026-12-22)\n\n### 🐛 Bug Fixes\n\n* go back to the v1.15.0 patches and support YouTube 21.35.448 (Morphe patches 2.7.0) ([ae151f0](https://github.com/IHAIVAL/Shortsrep/commit/ae151f08670086a9f34bce06695d956af8698850))",
+  "download_url": "https://github.com/IHAIVAL/Shortsrep/releases/download/v1.16.5/patches-1.16.5.mpp",
   "signature_download_url": "",
-  "version": "1.16.4"
+  "version": "1.16.5"
 }
