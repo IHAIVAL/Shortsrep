@@ -1054,6 +1054,7 @@ public final class ManhatanSettings {
      * tapped and swiped to the next Short while the comments stay open.
      */
     private static void installVideoSwipe(android.view.View panel) {
+        swipePanel = new java.lang.ref.WeakReference<>(panel);
         if (!(panel.getParent() instanceof android.view.ViewGroup)) return;
         android.view.View wrapper = (android.view.View) panel.getParent();
         if (!swipeWrappers.add(wrapper)) return;
@@ -1072,6 +1073,7 @@ public final class ManhatanSettings {
         int action = event.getActionMasked();
         if (action == android.view.MotionEvent.ACTION_DOWN) {
             forwardingTouch = false;
+            wrapperDowns.incrementAndGet();
             if (!getBoolean(SHORTS_SIDE_PANEL_VIDEO_SWIPE, false)) return false;
             if (!shortsSidePanelApplies() || !panel.isShown()) return false;
             android.graphics.Rect panelRect = new android.graphics.Rect();
@@ -1101,6 +1103,59 @@ public final class ManhatanSettings {
             forwardingTouch = false;
         }
         return true;
+    }
+
+    private static java.lang.ref.WeakReference<android.view.View> swipePanel = new java.lang.ref.WeakReference<>(null);
+    static final java.util.concurrent.atomic.AtomicInteger wrapperDowns = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** For the dump: which views lie over the video beside the panel, from the top one down. */
+    private static String videoAreaReport() {
+        try {
+            android.view.View panel = swipePanel.get();
+            if (panel == null || !panel.isShown()) return "panel not shown";
+            android.view.View root = panel.getRootView();
+            android.graphics.Rect panelRect = new android.graphics.Rect();
+            panel.getGlobalVisibleRect(panelRect);
+            int x = panelRect.left > root.getWidth() - panelRect.right
+                    ? panelRect.left / 2 : (panelRect.right + root.getWidth()) / 2;
+            int y = root.getHeight() / 2;
+            StringBuilder builder = new StringBuilder();
+            android.view.ViewParent parent = panel.getParent();
+            builder.append("wrapper ").append(parent == null ? "-" : parent.getClass().getName())
+                    .append(" point ").append(x).append(',').append(y);
+            java.util.List<android.view.View> hits = new java.util.ArrayList<>();
+            collectViewsAt(root, x, y, hits);
+            for (int i = hits.size() - 1, shown = 0; i >= 0 && shown < 14; i--, shown++) {
+                android.view.View view = hits.get(i);
+                String id = "-";
+                try {
+                    if (view.getId() > 0) id = view.getResources().getResourceEntryName(view.getId());
+                } catch (Throwable ignored) {
+                }
+                builder.append("\n    ").append(view.getClass().getName()).append(" #").append(id)
+                        .append(view == parent ? " [wrapper]" : "")
+                        .append(view.isClickable() ? " clickable" : "")
+                        .append(view.hasOnClickListeners() ? " onClick" : "")
+                        .append(view.isEnabled() ? "" : " disabled");
+            }
+            return builder.toString();
+        } catch (Throwable ex) {
+            return ex.toString();
+        }
+    }
+
+    /** Adds the shown views that contain the point, in drawing order (the last one is on top). */
+    private static void collectViewsAt(android.view.View view, int x, int y, java.util.List<android.view.View> hits) {
+        if (view.getVisibility() != android.view.View.VISIBLE) return;
+        android.graphics.Rect rect = new android.graphics.Rect();
+        if (!view.getGlobalVisibleRect(rect) || !rect.contains(x, y)) return;
+        hits.add(view);
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0, count = group.getChildCount(); i < count; i++) {
+                collectViewsAt(group.getChildAt(i), x, y, hits);
+            }
+        }
     }
 
     private static String pagerReport() {
@@ -1230,8 +1285,11 @@ public final class ManhatanSettings {
                 + "side offsets: " + sideOffsets + "\n"
                 + "panel height: " + lastPanelHeight + " pinned: " + pinnedPanels.get() + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
                 + " corner overrides: " + cornerCalls.get() + "\n"
-                + "video swipe: gestures=" + forwardedGestures.get() + " last=" + wrapperTouch
+                + "video swipe: setting=" + getBoolean(SHORTS_SIDE_PANEL_VIDEO_SWIPE, false)
+                + " wrappers=" + swipeWrappers.size() + " downs=" + wrapperDowns.get()
+                + " gestures=" + forwardedGestures.get() + " last=" + wrapperTouch
                 + " pager " + pagerReport() + "\n"
+                + "video area: " + videoAreaReport() + "\n"
                 + "left panel: setting=" + getBoolean(SHORTS_SIDE_PANEL_LEFT, true)
                 + " translations=" + leftPanelCalls.get() + " player margins=" + leftPlayerCalls.get() + "\n"
                 + "panel animation config: " + animationConfigState + " calls=" + animationConfigCalls.get() + "\n"
