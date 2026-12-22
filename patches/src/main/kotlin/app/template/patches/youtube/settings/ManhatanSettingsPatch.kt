@@ -36,6 +36,13 @@ private val SCREEN = """
                 android:dependency="manhatan_shorts_side_panel"
                 android:defaultValue="true" />
             <SwitchPreference
+                android:key="manhatan_shorts_side_panel_video_swipe"
+                android:title="[실험] 댓글 연 채로 Shorts 넘기기"
+                android:summaryOn="사이드 패널 옆 영상을 탭·스와이프할 수 있음 (아직 불안정)"
+                android:summaryOff="꺼짐"
+                android:dependency="manhatan_shorts_side_panel"
+                android:defaultValue="false" />
+            <SwitchPreference
                 android:key="manhatan_screenshot_video"
                 android:title="일반 영상 스크린샷 버튼"
                 android:summaryOn="오버레이 버튼 열에 표시 (다음 영상부터 적용)"
