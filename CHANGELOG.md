@@ -1,3 +1,9 @@
+## [1.18.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.1...v1.18.2) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* label the Shorts screenshot button "캡처" ([834a413](https://github.com/IHAIVAL/Shortsrep/commit/834a4138b9de9661bcebd7102bdd7c60092279b9))
+
 ## [1.18.1](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.0...v1.18.1) (2026-12-22)
 
 ### 🐛 Bug Fixes
