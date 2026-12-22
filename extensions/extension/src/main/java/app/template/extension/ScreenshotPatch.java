@@ -61,8 +61,10 @@ public final class ScreenshotPatch {
     private static final String PLAYER_BUTTON = "app.morphe.extension.youtube.videoplayer.PlayerButton";
     /** Icon and label of the Shorts action button, in the style of the other Morphe Shorts buttons. */
     private static final String SHORTS_ACTION_ICON = "yt_outline_experimental_camera_vd_theme_24";
-    /** Morphe's "Save" ("저장"): the shortest label Morphe has that fits. */
-    private static final String SHORTS_ACTION_LABEL = "morphe_settings_save";
+    /** Key of the label of the Shorts screenshot button, registered by registerShortsActionLabel. */
+    private static final String SHORTS_ACTION_LABEL = "manhatan_shorts_screenshot_label";
+    /** Morphe's "Save" ("저장"), used when the own label cannot be registered. */
+    private static final String SHORTS_ACTION_FALLBACK_LABEL = "morphe_settings_save";
     /** Morphe's label of its Shorts download button ("오프라인 저장"), too wide for the button column. */
     private static final String DOWNLOAD_LABEL = "morphe_download";
     /** Morphe's "Downloads" ("다운로드"), used instead. */
@@ -201,7 +203,7 @@ public final class ScreenshotPatch {
             constructor.setAccessible(true);
             Object button = constructor.newInstance(
                     SHORTS_ACTION_ICON,
-                    SHORTS_ACTION_LABEL,
+                    registerShortsActionLabel() ? SHORTS_ACTION_LABEL : SHORTS_ACTION_FALLBACK_LABEL,
                     (java.util.function.BooleanSupplier) () ->
                             ManhatanSettings.getBoolean(ManhatanSettings.SCREENSHOT_SHORTS, true),
                     (Runnable) ScreenshotPatch::captureShorts);
@@ -212,6 +214,29 @@ public final class ScreenshotPatch {
         } catch (Throwable ex) {
             Log.e(TAG, "addShortsActionButton failed", ex);
             return buttons;
+        }
+    }
+
+    /**
+     * Morphe reads labels by resource key and this bundle adds no string resources, so the label
+     * is put in Morphe's cache of resolved strings under a key of its own.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean registerShortsActionLabel() {
+        try {
+            Class<?> stringRef = Class.forName("app.morphe.extension.shared.StringRef");
+            String label = "ko".equals(java.util.Locale.getDefault().getLanguage()) ? "캡처" : "Capture";
+            Object constant = stringRef.getMethod("constant", String.class).invoke(null, label);
+            java.lang.reflect.Field strings = stringRef.getDeclaredField("strings");
+            strings.setAccessible(true);
+            java.util.Map<String, Object> cache = (java.util.Map<String, Object>) strings.get(null);
+            synchronized (cache) {
+                cache.put(SHORTS_ACTION_LABEL, constant);
+            }
+            return true;
+        } catch (Throwable ex) {
+            Log.e(TAG, "registerShortsActionLabel failed", ex);
+            return false;
         }
     }
 
