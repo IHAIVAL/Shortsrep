@@ -1,3 +1,9 @@
+## [1.18.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.2...v1.18.3) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* report in the dump which views cover the Shorts video beside the side panel ([47c2f4a](https://github.com/IHAIVAL/Shortsrep/commit/47c2f4a13d67ae9115859a3ccbb7652f48ce7766))
+
 ## [1.18.2](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.1...v1.18.2) (2026-12-22)
 
 ### 🐛 Bug Fixes
