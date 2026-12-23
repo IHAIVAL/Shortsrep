@@ -976,21 +976,28 @@ public final class ManhatanSettings {
             if (sizedPanels.add(panel)) {
                 // Right after unfolding, the first frame of the panel can still be laid out at the
                 // cover screen's full width. Fix the size before that frame is drawn.
+                // Each panel counts its own skipped frames. With one shared counter, the listener
+                // of another panel reset it on every frame, so a panel that was corrected on
+                // every frame of its slide was never drawn until the slide had ended.
+                final int[] skippedFrames = {0};
                 panel.getViewTreeObserver().addOnPreDrawListener(() -> {
                     try {
-                        if (panel.isShown() && applySidePanelWidth(panel) && skippedPanelFrames < 2) {
+                        if (!panel.isShown()) return true;
+                        if (applySidePanelWidth(panel) && skippedFrames[0] < 2) {
                             applyPanelGravityNow(panel);
+                            skippedFrames[0]++;
                             skippedPanelFrames++;
                             return false;
                         }
-                        if (panel.isShown() && pinSidePanelVertically(panel) && skippedPanelFrames < 2) {
+                        if (pinSidePanelVertically(panel) && skippedFrames[0] < 2) {
+                            skippedFrames[0]++;
                             skippedPanelFrames++;
                             return false;
                         }
                     } catch (Throwable ex) {
                         android.util.Log.e(TAG, "panel pre-draw failure", ex);
                     }
-                    skippedPanelFrames = 0;
+                    skippedFrames[0] = 0;
                     return true;
                 });
                 panel.addOnLayoutChangeListener((view, left, top, right, bottom,
@@ -1009,6 +1016,9 @@ public final class ManhatanSettings {
     static final java.util.Set<android.view.View> hiddenHandles =
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     static final java.util.concurrent.atomic.AtomicInteger pinnedPanels = new java.util.concurrent.atomic.AtomicInteger();
+    static final java.util.concurrent.atomic.AtomicInteger verticalSlides = new java.util.concurrent.atomic.AtomicInteger();
+    static volatile String lastVerticalSlide = "-";
+    private static long verticalSlideToken;
 
     /**
      * After returning from another app the app can restore the panel in its half-open bottom
@@ -1028,10 +1038,33 @@ public final class ManhatanSettings {
             return false;
         }
         boolean changed = false;
-        if (panel.getTranslationY() != 0f) {
+        float vertical = panel.getTranslationY();
+        if (vertical != 0f) {
+            // The app sometimes slides the side panel as a bottom sheet: it moves it down by a
+            // vertical translation and leaves it in place sideways. The panel then showed fully
+            // open at once. The vertical slide is turned into the sideways slide instead. It is
+            // done before the frame is drawn, so no frame has to be skipped for it.
+            int width = panel.getWidth();
+            int height = panel.getHeight();
             panel.setTranslationY(0f);
             pinnedPanels.incrementAndGet();
-            changed = true;
+            if (width > 0 && height > 0) {
+                float progress = Math.max(0f, Math.min(1f, vertical / height));
+                float sideways = width * progress;
+                panel.setTranslationX(portraitPanelOnLeft(panel.getResources()) ? -sideways : sideways);
+                lastVerticalSlide = Math.round(vertical) + " -> " + Math.round(sideways);
+                verticalSlides.incrementAndGet();
+                final long token = ++verticalSlideToken;
+                // A translation that is not followed by another one is not a slide: the panel
+                // was restored half open, as after returning from another app. It is then shown
+                // fully open. At the closed end the app hides the panel when the slide is over,
+                // so there the panel is only brought back if it is still shown much later.
+                panel.postDelayed(() -> {
+                    if (token == verticalSlideToken && panel.isShown() && panel.getTranslationY() == 0f) {
+                        panel.setTranslationX(0f);
+                    }
+                }, progress < 0.9f ? 80 : 400);
+            }
         }
         if (handle != null && handle.getVisibility() != android.view.View.GONE) {
             handle.setVisibility(android.view.View.GONE);
@@ -1283,7 +1316,8 @@ public final class ManhatanSettings {
                 + SIZE_COMBINER.report()
                 + "floating panel: calls=" + floatingCalls.get() + " last=" + lastFloating + "\n"
                 + "side offsets: " + sideOffsets + "\n"
-                + "panel height: " + lastPanelHeight + " pinned: " + pinnedPanels.get() + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
+                + "panel height: " + lastPanelHeight + " pinned: " + pinnedPanels.get() + " vertical slides: " + verticalSlides.get()
+                + " last=" + lastVerticalSlide + " panels: " + sizedPanels.size() + " skipped frames: " + skippedPanelFrames + " side toggle: " + toggleState + " time bar margin: " + lastTimeBarMargin
                 + " corner overrides: " + cornerCalls.get() + "\n"
                 + "video swipe: setting=" + getBoolean(SHORTS_SIDE_PANEL_VIDEO_SWIPE, false)
                 + " wrappers=" + swipeWrappers.size() + " downs=" + wrapperDowns.get()
