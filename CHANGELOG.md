@@ -1,3 +1,9 @@
+## [1.18.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.3...v1.18.4) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* keep the side panel slide when the app slides it as a bottom sheet ([5097b24](https://github.com/IHAIVAL/Shortsrep/commit/5097b241ad5f0859b81fd7e90c8fa42de7d36761))
+
 ## [1.18.3](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.2...v1.18.3) (2026-12-22)
 
 ### 🐛 Bug Fixes
