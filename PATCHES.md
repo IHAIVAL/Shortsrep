@@ -1,12 +1,12 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.18.5** (`main`) · **3 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.18.6** (`main`) · **3 patches** across **1 app** · back to [README](README.md)
 
 ---
 
 ## YouTube (com.google.android.youtube)
 
-**Supported versions:** `21.35.448` `21.30.216`
+**Supported versions:** `21.40.166` `21.35.448` `21.30.216`
 
 | Patch | Details |
 |---|---|

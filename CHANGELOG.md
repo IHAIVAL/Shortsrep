@@ -1,3 +1,9 @@
+## [1.18.6](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.5...v1.18.6) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* support YouTube 21.40.166 (Morphe patches 2.9.0) ([4f272ee](https://github.com/IHAIVAL/Shortsrep/commit/4f272ee55889c9494f5d2dbaaac014052877a8c2))
+
 ## [1.18.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.4...v1.18.5) (2027-01-02)
 
 ### 🐛 Bug Fixes
