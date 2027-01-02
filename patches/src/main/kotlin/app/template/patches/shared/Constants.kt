@@ -11,6 +11,11 @@ object Constants {
         apkFileType = ApkFileType.APK_REQUIRED,
         appIconColor = 0xFF0033,
         targets = listOf(
+            // The stable version of Morphe patches 2.9.0. Checked against its code.
+            AppTarget(
+                version = "21.40.166",
+                minSdk = 29
+            ),
             // The stable version of Morphe patches 2.7.0. Checked against its code.
             AppTarget(
                 version = "21.35.448",

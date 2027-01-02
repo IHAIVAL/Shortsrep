@@ -110,13 +110,17 @@ public final class ManhatanSettings {
     }
 
     /**
-     * The map operator of the obfuscated stream class: the method named "T" that takes a single
-     * function. The stream and function class names change between app versions, the operator
-     * name does not.
+     * Name of the map operator of the obfuscated stream class. Patched to return the name the app
+     * version uses ("T" up to 21.35.448, "V" on 21.40.166).
      */
+    public static String streamMapName() {
+        return "T";
+    }
+
+    /** The map operator of the obfuscated stream class: it takes a single function. */
     private static java.lang.reflect.Method streamMapMethod(Object stream) throws NoSuchMethodException {
         for (java.lang.reflect.Method method : stream.getClass().getMethods()) {
-            if (method.getName().equals("T") && method.getParameterTypes().length == 1
+            if (method.getName().equals(streamMapName()) && method.getParameterTypes().length == 1
                     && method.getParameterTypes()[0].isInterface()
                     && method.getReturnType().isAssignableFrom(stream.getClass())) {
                 return method;

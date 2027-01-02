@@ -214,15 +214,37 @@ internal object EngagementPanelSlideFingerprint : Fingerprint(
 )
 
 /**
- * Engagement panel corner style: (context, side, ?, ?, floating, panel, content, config).
+ * Engagement panel corner style:
+ * (context, side, ?, ?, floating, panel, content, config, config, ?).
  * Floating rounds all corners; otherwise only the corners away from the screen edge it expects.
  *
- * 21.30.216: Lajve;->f(Landroid/content/Context; Z Z Z Z Landroid/view/View; Landroid/view/View; Lyba;)V
+ * 21.40.166: Lajzr;->g(Landroid/content/Context; Z Z Z Z Landroid/view/View; Landroid/view/View; Lakja; Lakja; Z)V
  */
 internal object EngagementPanelCornersFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V",
-    parameters = listOf("Landroid/content/Context;", "Z", "Z", "Z", "Z", "Landroid/view/View;", "Landroid/view/View;", "L"),
+    parameters = listOf(
+        "Landroid/content/Context;", "Z", "Z", "Z", "Z",
+        "Landroid/view/View;", "Landroid/view/View;", "L", "L", "Z"
+    ),
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/drawable/GradientDrawable;", name = "setCornerRadii")
+    )
+)
+
+/**
+ * The same method before 21.40.166, with the same first five parameters.
+ *
+ * 21.30.216: Lajve;->f(Landroid/content/Context; Z Z Z Z Landroid/view/View; Landroid/view/View; Lyba;)V
+ * 21.35.448: Lajfv;->f(Landroid/content/Context; Z Z Z Z Landroid/view/View; Landroid/view/View; Lasrc;)V
+ */
+internal object EngagementPanelCornersLegacyFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    parameters = listOf(
+        "Landroid/content/Context;", "Z", "Z", "Z", "Z",
+        "Landroid/view/View;", "Landroid/view/View;", "L"
+    ),
     filters = listOf(
         methodCall(definingClass = "Landroid/graphics/drawable/GradientDrawable;", name = "setCornerRadii")
     )

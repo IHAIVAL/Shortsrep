@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
@@ -52,6 +53,27 @@ val shortsSidePanelPatch = patch(
         if (missing.isNotEmpty()) {
             throw PatchException("This app version is not supported yet. Not found: " + missing.joinToString())
         }
+
+        // The name of the stream map operator, which the extension calls by reflection. It is taken
+        // from the side stream, which maps the configuration with the first function it makes:
+        // "T" on 21.30.216 and 21.35.448, "V" on 21.40.166.
+        val streamMapName = EngagementPanelSideStreamFingerprint.method.let { method ->
+            val instructions = method.implementation!!.instructions.toList()
+            val constructorIndex = instructions.indexOfFirst { it.opcode == Opcode.INVOKE_DIRECT }
+            val user = findUser(
+                instructions,
+                constructorIndex,
+                (instructions[constructorIndex] as FiveRegisterInstruction).registerC
+            ) ?: throw PatchException("Stream map operator not found")
+            ((user as ReferenceInstruction).reference as MethodReference).name
+        }
+        mutableClassDefBy(EXTENSION_SETTINGS_CLASS).methods.single { it.name == "streamMapName" }.addInstructions(
+            0,
+            """
+                const-string v0, "$streamMapName"
+                return-object v0
+            """
+        )
 
         // 1. Shorts side panel eligibility: the landscape check.
         ShortsSidePanelEligibilityFingerprint.let {
@@ -179,7 +201,8 @@ val shortsSidePanelPatch = patch(
         // Panel corners: the Shorts side panel uses the floating style (all corners rounded), so
         // the inner corners are rounded when it is on the left too. Flags: p1 = side, p4 = floating.
         // Only the look depends on it, so the panel works without it.
-        EngagementPanelCornersFingerprint.methodOrNull?.addInstructions(
+        (EngagementPanelCornersFingerprint.methodOrNull
+            ?: EngagementPanelCornersLegacyFingerprint.methodOrNull)?.addInstructions(
             0,
             """
                 invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->overridePanelCornerFlag(Z)Z
@@ -213,19 +236,30 @@ val shortsSidePanelPatch = patch(
         )
 
         // 6. Engagement panel side size: the function that makes size(width, 0) from the side
-        //    width. Created as `new F(19)` with the id in a register set at the method start.
+        //    width. The side size and the bottom size functions are made one after the other, with
+        //    ids that follow each other: F(19) and F(20) on 21.30.216 and 21.35.448, F(16) and
+        //    F(17) on 21.40.166. The first one is the side size.
         EngagementPanelSizeSelectFingerprint.method.apply {
             val instructions = implementation!!.instructions.toList()
             // The id is a literal set in its register before the constructor: at the method
             // start (21.30.216) or right before it (21.35.448).
-            val constructorIndex = instructions.indices.first { index ->
+            val constructors = instructions.indices.filter { index ->
                 val instruction = instructions[index]
-                if (instruction.opcode != Opcode.INVOKE_DIRECT) return@first false
+                if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
                 val reference = (instruction as ReferenceInstruction).reference as MethodReference
-                reference.name == "<init>" &&
-                        reference.parameterTypes.map { it.toString() } == listOf("I") &&
-                        literalBefore(instructions, index, (instruction as FiveRegisterInstruction).registerD) == 19
+                reference.name == "<init>" && reference.parameterTypes.map { it.toString() } == listOf("I")
+            }.map { index ->
+                val instruction = instructions[index]
+                Triple(
+                    index,
+                    ((instruction as ReferenceInstruction).reference as MethodReference).definingClass,
+                    literalBefore(instructions, index, (instruction as FiveRegisterInstruction).registerD)
+                )
             }
+            val constructorIndex = constructors.zipWithNext().firstOrNull { (side, bottom) ->
+                val sideId = side.third
+                side.second == bottom.second && sideId != null && bottom.third == sideId + 1
+            }?.first?.first ?: throw PatchException("Engagement panel side size function not found")
             val register = getInstruction<FiveRegisterInstruction>(constructorIndex).registerC
             val functionType = (getInstruction<ReferenceInstruction>(constructorIndex + 1)
                 .reference as MethodReference).parameterTypes.first()
