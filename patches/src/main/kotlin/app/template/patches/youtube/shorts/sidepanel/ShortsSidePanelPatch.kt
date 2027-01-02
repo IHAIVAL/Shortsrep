@@ -3,6 +3,7 @@ package app.template.patches.youtube.shorts.sidepanel
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.template.patches.shared.Constants.COMPATIBILITY_YOUTUBE
@@ -32,6 +33,26 @@ val shortsSidePanelPatch = patch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        // Look for all code the panel cannot do without first, so a new app version reports
+        // everything that is missing at once. The matches are cleared again, because the hooks
+        // below change methods that more than one fingerprint can match.
+        val required = mapOf(
+            "eligibility" to ShortsSidePanelEligibilityFingerprint,
+            "orientation" to EngagementPanelOrientationFingerprint,
+            "player layout" to ShortsPlayerPanelLayoutFingerprint,
+            "container" to EngagementPanelContainerSetupFingerprint,
+            "side stream" to EngagementPanelSideStreamFingerprint,
+            "size" to EngagementPanelSizeSelectFingerprint,
+            "layout" to EngagementPanelLayoutFingerprint,
+            "slide" to EngagementPanelSlideFingerprint,
+            "landscape" to ShortsIsLandscapeFingerprint
+        )
+        val missing = required.filter { it.value.matchOrNull() == null }.keys
+        required.values.forEach { it.clearMatch() }
+        if (missing.isNotEmpty()) {
+            throw PatchException("This app version is not supported yet. Not found: " + missing.joinToString())
+        }
+
         // 1. Shorts side panel eligibility: the landscape check.
         ShortsSidePanelEligibilityFingerprint.let {
             it.method.apply {
@@ -157,7 +178,8 @@ val shortsSidePanelPatch = patch(
 
         // Panel corners: the Shorts side panel uses the floating style (all corners rounded), so
         // the inner corners are rounded when it is on the left too. Flags: p1 = side, p4 = floating.
-        EngagementPanelCornersFingerprint.method.addInstructions(
+        // Only the look depends on it, so the panel works without it.
+        EngagementPanelCornersFingerprint.methodOrNull?.addInstructions(
             0,
             """
                 invoke-static { p1 }, $EXTENSION_SETTINGS_CLASS->overridePanelCornerFlag(Z)Z
@@ -242,7 +264,8 @@ val shortsSidePanelPatch = patch(
 
         // 8. Engagement panel corner style: floating side panel (all corners rounded) in portrait
         //    on large screens too. The panel style is the 3rd argument of the check.
-        EngagementPanelCornerStyleFingerprint.let { fingerprint ->
+        //    Only the look depends on it, so the panel works without it.
+        EngagementPanelCornerStyleFingerprint.takeIf { it.matchOrNull() != null }?.let { fingerprint ->
             fingerprint.method.apply {
                 val checkIndex = fingerprint.instructionMatches[1].index
                 val styleRegister = getInstruction<FiveRegisterInstruction>(checkIndex).registerE
