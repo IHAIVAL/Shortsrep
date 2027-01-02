@@ -1,3 +1,9 @@
+## [1.18.5](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.4...v1.18.5) (2027-01-02)
+
+### 🐛 Bug Fixes
+
+* open the Shorts side panel without the corner hooks when the app has changed them ([91b62c5](https://github.com/IHAIVAL/Shortsrep/commit/91b62c5292570d8899991c3626a4dc6d0b9f2fc7))
+
 ## [1.18.4](https://github.com/IHAIVAL/Shortsrep/compare/v1.18.3...v1.18.4) (2026-12-23)
 
 ### 🐛 Bug Fixes
